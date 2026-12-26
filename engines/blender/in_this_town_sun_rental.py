@@ -987,8 +987,8 @@ def cast_and_animate():
     lord.jump(661, 668, .22)
 
     # 11 | 670-720 | "...woke up." They blame each other; the moon wants its money.
-    milo.put(671, x=.05, y=30.6, z=DECK, sq=1, yaw=160, turn=0, nod=-14, armL=5, armR=5, outL=5, outR=5)
-    lord.put(671, x=1.95, y=30.6, z=DECK, sq=1, yaw=172, turn=0, nod=-14, armL=5, armR=5, outL=5, outR=5)
+    milo.put(670, x=.05, y=30.6, z=DECK, sq=1, yaw=160, turn=0, nod=-14, armL=5, armR=5, outL=5, outR=5)
+    lord.put(670, x=1.95, y=30.6, z=DECK, sq=1, yaw=172, turn=0, nod=-14, armL=5, armR=5, outL=5, outR=5)
     lord.to(688, 692, turn=54, nod=0, armL=70, outL=72, mouth=1.2)           # "him!"
     milo.to(693, 697, turn=-54, nod=0, armR=70, outR=72, mouth=1.4)          # "HIM!"
     lord.jump(698, 705, .16)
