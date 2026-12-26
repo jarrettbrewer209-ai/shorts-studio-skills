@@ -53,6 +53,7 @@ def parse_args():
     p.add_argument("--vo", help="voiceover audio file to put in the MP4")
     p.add_argument("--cpu", action="store_true", help="do not use the GPU")
     p.add_argument("--check", action="store_true", help="only check framing, render nothing")
+    p.add_argument("--share", action="store_true", help="several Blender processes render into the same folder at once")
     p.add_argument("--save-blend", action="store_true", help="also save the scene as a .blend file")
     return p.parse_args(argv)
 
@@ -499,8 +500,8 @@ def build_town():
         near = [(x + dx, y + dy, z + dz) in solid for dx, dy, dz in
                 ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1))]
         if not all(near):                                       # skip blocks nobody can see
-            boxes.append(((x + .5, y + .5, z + .5), (1, 1, 1), BLOCK.get(k, k), .03, "fit"))
-    build_boxes("Town_blocks", boxes, jitter=.13)
+            boxes.append(((x + .5, y + .5, z + .5), (1, 1, 1), BLOCK.get(k, k), .014, "fit"))
+    build_boxes("Town_blocks", boxes, jitter=.07)
     build_boxes("Town_props", t.props, jitter=.10)
     for i, (p, e) in enumerate(t.lamps):
         point_light(f"Lantern_{i:02d}", p, e, (1, .60, .26), .16)
@@ -788,7 +789,7 @@ class Actor:
             yaw, old = math.degrees(math.atan2(x - x0, -(y - y0))), self.value("yaw")
             self.to(f0, f0 + 4, yaw=old + (yaw - old + 180) % 360 - 180)
         n = max(1, round((f1 - f0) / step))
-        for f in list(range(f0, f1, 2)) + [f1]:
+        for f in range(f0, f1 + 1):
             u = (f - f0) / (f1 - f0)
             s = math.sin(u * n * math.pi)
             fade = min(1, (f - f0) / 3, (f1 - f) / 3)
@@ -905,7 +906,7 @@ def cast_and_animate():
     # 5 | 264-346 | "Then I paid four minutes late, so the landlord took my shadow."
     milo.put(262, x=-7.75, y=-2, yaw=50, lean=0, angry=0, nod=0, turn=10, armL=0, armR=0, outL=5, outR=5, mouth=.5,
              eyes=1, brow=.6)
-    lord.put(262, x=-5.35, y=-2, yaw=-48, turn=-8, tilt=0, armR=0, outR=5, armL=0, mouth=.3, mouthw=1, nod=0)
+    lord.put(262, x=-5.95, y=-2, yaw=-48, turn=-8, tilt=0, armR=0, outR=5, armL=0, mouth=.3, mouthw=1, nod=0)
     milo.to(266, 270, armL=88)                                               # offers the coin
     milo.jump(272, 279, .14, .92)
     lord.to(274, 278, armL=80, outL=-34, nod=22, turn=8)                     # checks his watch
@@ -913,7 +914,7 @@ def cast_and_animate():
     lord.shake(290, 299, "turn", 16)
     lord.to(300, 306, armL=52, outL=0, armR=52, lean=42, nod=-18, legL=22, legR=-14, mouth=.8, mouthw=1.4)
     milo.to(301, 305, armL=20, nod=26, turn=18, eyes=1.3, mouth=1.0)
-    lord.to(308, 340, "SINE", x=-6.45)
+    lord.to(308, 340, "SINE", x=-6.35)
     for i, f in enumerate(range(308, 338, 6)):
         lord.to(f, f + 5, "SINE", armL=74 if i % 2 else 40, armR=40 if i % 2 else 74, legL=-16 if i % 2 else 22,
                 legR=22 if i % 2 else -16)
@@ -1072,8 +1073,8 @@ def build_action_props(cast):
     keys(al.data, "energy", 0, blink)
     # Milo's shadow: strips from his feet (x = -7.5) out to its head, rolled up from the head end
     lay = point_light("Shadow_lantern", (-9.25, -1.95, 3.0), 110, (1, .62, .28), .12)
-    x0, step = -7.62, .1125
-    for i in range(16):                                        # 16 strips of 2 px = 32 px of shadow
+    x0, step = -7.62, .085
+    for i in range(16):                                        # 16 strips of 2 px = a short, wide shadow
         w = .45 if i < 6 else .9 if i < 12 else .45            # legs, torso with arms, head
         if i < 6:
             bx = [((0, s * .125, 0), (step, .2, .012), "shadow", .001, None) for s in (-1, 1)]
@@ -1214,7 +1215,7 @@ SHOTS = [
          fill=((-2.4, -3.4, 2.4), 32), who=("milo", "lord")),
     dict(f=186, cam=((13.35, -3.1, 1.75), (12.85, -.95, 1.72)), at=((12.9, 2, 1.85), (12.72, 2, 1.74)), lens=34, fs=2.0,
          focus="gus", fill=((14.6, -1.2, 2.4), 16), who=("gus",)),
-    dict(f=264, cam=((-6.2, -8.0, 3.3), (-6.9, -7.3, 3.1)), at=((-6.43, -2, .95), (-6.95, -2, .85)), lens=30, fs=2.8,
+    dict(f=264, cam=((-6.45, -7.6, 2.7), (-6.9, -6.7, 2.45)), at=((-6.81, -2, 1.0), (-7.08, -2, .95)), lens=32, fs=2.8,
          focus="milo", fill=((-5.0, -5.6, 3.2), 30), who=("milo", "lord")),
     dict(f=346, cam=((-7.3, -5.3, 1.5), (-7.62, -4.15, 1.62)), at=((-7.55, -2, 1.45), (-7.80, -2, 1.60)), lens=33, fs=1.8,
          focus="milo", fill=((-6.2, -4.4, 2.3), 22), who=("milo",)),
@@ -1222,7 +1223,7 @@ SHOTS = [
          focus="milo", fill=((8.4, 24.2, 14.0), 45), who=("milo",)),
     dict(f=486, cam=((6.9, 37.6, 17.9), (6.45, 36.7, 17.65)), at=((6.52, 32, 17.45), (6.58, 32, 17.48)), lens=33, fs=2.8,
          focus="milo", fill=((8.2, 35.6, 18.6), 26), who=("milo@508",)),
-    dict(f=562, cam=((.75, 25.6, 17.0), (1.05, 26.9, 17.3)), at=((1.72, 30.4, 17.45), (1.74, 30.4, 17.55)), lens=33, fs=2.4,
+    dict(f=562, cam=((.15, 25.7, 17.0), (.45, 26.9, 17.3)), at=((1.72, 30.4, 17.45), (1.74, 30.4, 17.55)), lens=33, fs=2.4,
          focus="lord", fill=((.4, 27.2, 18.6), 38), who=("milo", "lord")),
     dict(f=622, cam=((3.35, 24.0, 16.7), (3.2, 24.6, 16.8)), at=((1.75, 30.4, 18.6), (1.75, 30.4, 18.75)), lens=30, fs=4.0,
          focus="milo", fill=((3.6, 27.4, 17.6), 34), who=("milo", "lord")),
@@ -1237,6 +1238,7 @@ def build_cameras(cast):
     d.size, d.color = 1.2, (1, .86, .72)
     fill = bpy.data.objects.new("Face_fill", d)
     sc.collection.objects.link(fill)
+    fill.visible_camera = False
     aim = bpy.data.objects.new("Face_fill_aim", None)
     sc.collection.objects.link(aim)
     tr = fill.constraints.new("TRACK_TO")
@@ -1349,6 +1351,8 @@ def setup_render(args, out):
     c.sample_clamp_indirect = 4
     c.caustics_reflective = c.caustics_refractive = False
     r.use_persistent_data = True
+    # smooth motion at 24 fps; the shutter opens ON the frame, so nothing smears across a camera cut
+    r.use_motion_blur, r.motion_blur_shutter, r.motion_blur_position = True, .45, "START"
     r.resolution_x, r.resolution_y, r.resolution_percentage = 1080, 1920, args.scale
     r.fps, sc.frame_start, sc.frame_end = FPS, args.start, args.end
     sc.view_settings.view_transform = "AgX"
@@ -1434,7 +1438,11 @@ def main():
         return
     folder = out / f"frames_{args.scale}"
     sc.render.filepath = str(folder / "f_")
-    sc.render.use_overwrite, sc.render.use_placeholder = False, True
+    sc.render.use_overwrite, sc.render.use_placeholder = False, args.share
+    if not args.share:                                          # empty files left by a stopped --share render
+        for f in folder.glob("f_*.png"):
+            if not f.stat().st_size:
+                f.unlink()
     bpy.ops.render.render(animation=True)
     frames = [folder / f"f_{f:04d}.png" for f in range(args.start, args.end + 1)]
     missing = [f.name for f in frames if not f.exists() or not f.stat().st_size]
