@@ -134,7 +134,7 @@ def make_textures():
                           ("skinpores", "dba57e", "cf946c", 24)):
         t[name] = speckle(name, [a, a, b], n)                               # low contrast: these are huge
     for name, c in (("gold", "ffc62e"), ("black", "14161c"), ("shadow", "07080c"), ("white", "ffffff"),
-                    ("wax", "efe6cf"), ("red", "d8433b"), ("cloud", "8fa3cf"), ("star", "dfe8ff"), ("firefly", "ffd36b"), ("bread", "c98a45"), ("carrot", "ff7a22"), ("steam", "e8eef8"), ("petal", "f4d35e"), ("water", "6fc3e8"), ("bubble", "bfe6ff"), ("blade", "5a9c40")):
+                    ("wax", "efe6cf"), ("red", "d8433b"), ("cloud", "8fa3cf"), ("star", "dfe8ff"), ("firefly", "ffd36b"), ("bread", "c98a45"), ("carrot", "ff7a22"), ("steam", "e8eef8"), ("petal", "f4d35e"), ("water", "6fc3e8"), ("bubble", "bfe6ff"), ("heartpink", "ff5fa2"), ("blade", "5a9c40")):
         t[name] = np.tile(hexc(c), (2, 2, 1))
     return t
 
@@ -430,7 +430,7 @@ def build_sky():
     nt.links.new(sep.outputs["Z"], ramp.inputs[0])
     nt.links.new(ramp.outputs[0], nt.nodes["Background"].inputs[0])
     cr = ramp.color_ramp
-    cr.elements[0].position, cr.elements[0].color = 0, (.115, .20, .42, 1)
+    cr.elements[0].position, cr.elements[0].color = 0, (.055, .105, .27, 1)
     cr.elements[1].position, cr.elements[1].color = .75, (.010, .020, .085, 1)
     cr.elements.new(.12).color = (.075, .15, .37, 1)
     cr.elements.new(.35).color = (.028, .062, .21, 1)
@@ -894,7 +894,7 @@ def build_mayor():
     l = bpy.data.objects.new("Mayor_fill", d)
     bpy.context.scene.collection.objects.link(l)
     l.location, l.rotation_euler = (-70, -170, -30), (math.radians(84), 0, math.radians(-26))
-    keys(d, "energy", 0, [(0, 0, C), (966, 5.5e5, C), (1272, 0, C), (1392, 5.5e5, C)])
+    keys(d, "energy", 0, [(0, 0, C), (966, 1.1e5, C), (1272, 0, C), (1392, 1.1e5, C)])
 
 
 # --------------------------------------------------------------------------------------------------------- cast
@@ -1018,9 +1018,9 @@ def cast_and_animate():
         a.jump(397, 404, .25)
 
     # 7 | 414-480 | "He's a tourist attraction now. Four stars."
-    place(todd, 414, -4, -4.4, 0, z=-1.35, head=10, look=-.5, eyes=.7, brow=-.3, mouth=.3)
-    place(folk[2], 414, -5.3, -8.9, 0, armR=140, outR=30, mouth=1, mouthw=1.5)
-    place(folk[3], 414, -3.0, -8.8, 6, armL=92, outL=24, mouth=.8, mouthw=1.4)
+    place(todd, 414, -4, -3.6, 0, z=-1.35, head=12, look=-.5, eyes=.7, brow=-.3, mouth=.3)
+    place(folk[2], 414, -5.9, -8.9, 0, armR=140, outR=30, mouth=1, mouthw=1.5)
+    place(folk[3], 414, -5.0, -9.2, 6, armL=92, outL=24, mouth=.8, mouthw=1.4)
     folk[2].jump(420, 428, .2)
     folk[3].jump(436, 444, .2)
     todd.to(430, 435, look=.5)
@@ -1030,8 +1030,8 @@ def cast_and_animate():
     # 8 | 480-552 | "Then we held an election. Which, looking back, was insane."
     for a in (todd, folk[2], folk[3]):
         a.put(480, **AWAY)
-    place(ca, 480, 1.75, .9, 6, armR=30, mouth=.9, mouthw=1.4)
-    place(cb, 480, 5.0, .9, -6, mouth=.4)
+    place(ca, 480, 2.15, .9, 6, z=.7, armR=30, mouth=.9, mouthw=1.4)
+    place(cb, 480, 4.6, .9, -6, z=.7, mouth=.4)
     for f in (484, 492, 500):
         ca.to(f, f + 4, armR=120, nod=-6, mouth=1.2)
         ca.to(f + 4, f + 7, "SINE", armR=80, nod=4, mouth=.5)
@@ -1041,24 +1041,24 @@ def cast_and_animate():
         cb.to(f + 4, f + 7, "SINE", armL=80, nod=4, mouth=.5)
     cb.to(538, 542, turn=-40, armL=10, angry=16)
     ca.to(538, 542, angry=16)
-    for a, x, y, t in ((folk[0], 1.0, -3.0, 172), (folk[1], 2.7, -3.5, 184), (folk[3], 5.5, -3.1, 190)):
+    for a, x, y, t in ((folk[0], 1.3, -1.7, 172), (folk[1], 9.5, -1.5, 184), (folk[3], 5.3, -1.6, 190)):
         place(a, 480, x, y, t)
-        a.jump(496, 504, .16)
-        a.to(520, 524, armR=150)
+        a.jump(496, 504, .12)
+        a.to(520, 524, armR=120)
         a.to(536, 540, armR=0)
 
     # 9 | 552-630 | "They both said, 'no new taxes.' The debate lasted nine seconds."
     for a, s in ((ca, 1), (cb, -1)):
-        place(a, 552, a.value("x"), .9, 0, mouth=1.3, mouthw=1.4, armR=120, armL=20, brow=.7, turn=s * 8)
+        place(a, 552, a.value("x"), .9, 0, z=.7, mouth=1.3, mouthw=1.4, armR=120, armL=20, brow=.7, turn=s * 8)
         pop(a, 566 + (s < 0) * 3, 1.9, s * 5)
         a.to(570, 574, eyes=1.35, mouth=.6)
         pop(a, 580 + (s < 0) * 3, 3.2, -s * 4)
         a.to(584, 588, turn=-s * -40, angry=20, brow=-.3, armR=20)
         a.to(590, 594, "SINE", head=2.95)
         a.to(594, 601, head=5.4)
-        a.to(596, 601, side=-s * 13, eyes=1.5, mouth=1.8, angry=0, brow=1.2)
+        a.to(596, 601, side=s * 7, x=a.value("x") - s * .15, eyes=1.5, mouth=1.8, angry=0, brow=1.2)
         a.shake(603, 616, "tilt", 3)
-        a.to(618, 625, head=7.0, side=-s * 20)
+        a.to(618, 625, head=6.6, side=s * 15, x=a.value("x") - s * .3)
     for a in (folk[0], folk[1], folk[3]):
         a.put(552, **AWAY)
 
@@ -1129,7 +1129,7 @@ def cast_and_animate():
         place(a, 966, (-3, 0, 6, 9, -6, 12, -9)[i], -10 + (i % 3) * 1.6, 0, eyes=1.3)
 
     # 19 | 1272-1332 | "Everybody looked at each other."
-    line = ((milo, 3.35, -4.0, 0), (grandma, 2.15, -3.9, 6), (baker, 4.35, -3.8, -8), (jax, 3.9, -1.9, 0), (folk[0], 2.55, -2.1, 4),
+    line = ((milo, 3.35, -4.0, 0), (grandma, 2.15, -3.9, 6), (baker, 4.2, -3.8, -8), (jax, 3.9, -1.9, 0), (folk[0], 2.55, -2.1, 4),
             (folk[1], 1.2, -1.8, 8), (folk[2], 5.3, -1.9, -8), (folk[3], .2, -3.2, 14))
     for a, x, y, yaw in line:
         place(a, 1272, x, y, yaw, nod=-20, eyes=1.35, brow=1.1, mouth=.7, mouthw=.8)
@@ -1155,8 +1155,8 @@ def cast_and_animate():
              (folk[3], 24, 8))
     for i, (a, x, y) in enumerate(spots):
         place(a, 1392, x, y, 0, head=6, eyes=1.4, mouth=1.5, brow=1.2)
-        a.to(1394 + i * 2, 1402 + i * 2, head=17 + (i * 5) % 7)
-        a.to(1412 + (i * 3) % 7, 1420 + (i * 3) % 7, head=27 + (i * 5) % 9)
+        a.to(1394 + i * 2, 1402 + i * 2, head=26 + (i * 5) % 9)
+        a.to(1412 + (i * 3) % 7, 1420 + (i * 3) % 7, head=42 + (i * 5) % 13)
     for a in c.values():
         a.bake()
     return c
@@ -1221,7 +1221,7 @@ def build_action_props(cast, homes):
     loaf = build_boxes("Loaf", [((0, 0, 0), (.52, .24, .22), "bread", .05, None)] + [((k * .14 - .14, 0, .11), (.05, .2, .03), "cream", .005, None) for k in range(3)])
     hold(loaf, cast["baker"], "Arm.R", (0, -.78, .05), (X90, 0, 0), 204, 276)
     # the haircut
-    cut = [((0, -.02 + k * .10 - .16, .50 + .12 * (k % 2)), (.10, .10, .34 + .16 * (k % 2)), ("leaves_pink", "teal")[k % 2], .01, None) for k in range(5)]
+    cut = [((k * .11 - .22, (-.06, .08, -.02, .1, -.08)[k], .62 + (.02, .16, .0, .08, .22)[k]), (.10, .16, (.28, .56, .16, .40, .70)[k]), ("heartpink", "bubble")[k % 2], .015, None) for k in range(5)]
     cut += [((.24, 0, .50), (.05, .3, .16), "log", .005, None), ((-.26, -.12, .49), (.10, .05, .12), "leaves_pink", .005, None)]
     hold(build_boxes("Haircut", cut), cast["milo"], "Head", (0, 0, 0), (X90, 0, 0), 276, 342)
     # the terms and conditions
@@ -1229,7 +1229,7 @@ def build_action_props(cast, homes):
     paper += [((r.uniform(-.03, .03), -.013, -.06 - k * .055), (r.uniform(.24, .34), .004, .018), "metal", .001, None) for k in range(19)]
     paper += [((0, -.25, -1.12), (.42, .55, .02), "white", .002, None), ((.06, -.72, -1.10), (.42, .45, .02), "white", .002, None)]
     p = build_boxes("Terms", paper)
-    p.location, p.rotation_euler = (-3.66, -5.78, 1.18), (0, 0, .06)
+    p.location, p.rotation_euler = (-3.40, -5.72, 1.12), (0, 0, .10)
     show(p, 342, 414)
     # the attraction
     a = []
@@ -1240,26 +1240,26 @@ def build_action_props(cast, homes):
         a.append(((x, -8.0, .45), (.12, .12, .9), "gold", .02, None))
         if k in (0, 4):
             a += [((x + .52, -8.0, .68), (.95, .07, .07), "red", .02, None)]
-    a += [((-1.0, -8.3, .8), (.14, .14, 1.6), "log", .01, None), ((-1.0, -8.38, 1.6), (1.5, .10, .5), "spruce", .02, None)]
+    a += [((-2.3, -8.7, .8), (.14, .14, 1.6), "log", .01, None), ((-2.3, -8.78, 1.6), (1.5, .10, .5), "spruce", .02, None)]
     star = ("00100", "11111", "01110", "01010")
     for k in range(5):
         for i, row in enumerate(star):
             for j, b in enumerate(row):
                 if b == "1":
-                    a.append(((-1.56 + k * .28 + (j - 2) * .045, -8.46, 1.67 - i * .045), (.045, .04, .045), "gold" if k < 4 else "black", .002, None))
-    a += [((-4, -4.4, 5.9), (.10, .10, 2.4), "log", .01, None), ((-3.45, -4.4, 6.8), (1.0, .06, .55), "red", .01, None)]
+                    a.append(((-2.86 + k * .28 + (j - 2) * .045, -8.86, 1.67 - i * .045), (.045, .04, .045), "gold" if k < 4 else "black", .002, None))
+    a += [((-4, -3.6, 6.9), (.10, .10, 2.4), "log", .01, None), ((-3.45, -3.6, 7.8), (1.0, .06, .55), "red", .01, None)]
     show(build_boxes("Attraction", a), 414, 480)
     # the election
-    e = []
-    for x, m in ((1.75, "roof_blue"), (5.0, "roof_red")):
-        e += [((x, .1, .52), (.95, .5, 1.04), "oak", .03, None), ((x, .1, 1.08), (1.1, .64, .10), "spruce", .02, None),
-              ((x, -.17, .58), (.5, .04, .5), m, .02, None), ((x, -.20, .58), (.24, .04, .24), "gold", .02, None),
-              ((x + .2, .1, 1.24), (.05, .05, .26), "black", .005, None), ((x + .2, .02, 1.38), (.10, .12, .10), "metal", .02, None)]
+    e = [((3.35, 1.2, .3), (6.4, 3.0, .6), "spruce", .03, None), ((3.35, -.33, .3), (6.5, .08, .4), "red", .02, None)]
+    for x, m in ((2.15, "roof_blue"), (4.6, "roof_red")):
+        e += [((x, .1, 1.0), (.95, .5, .8), "oak", .03, None), ((x, .1, 1.44), (1.1, .64, .10), "spruce", .02, None),
+              ((x, -.17, 1.0), (.5, .04, .5), m, .02, None), ((x, -.20, 1.0), (.24, .04, .24), "gold", .02, None),
+              ((x + .3, .1, 1.58), (.05, .05, .26), "black", .005, None), ((x + .3, .02, 1.72), (.10, .12, .10), "metal", .02, None)]
     for x in (-.4, 7.1):
-        e.append(((x, 1.5, 2.0), (.16, .16, 4.0), "log", .02, None))
+        e.append(((x, 1.5, 2.4), (.16, .16, 4.8), "log", .02, None))
     for k in range(16):
         u = k / 15
-        e.append(((-.4 + 7.5 * u, 1.5, 3.85 - 1.0 * (1 - (2 * u - 1) ** 2)), (.36, .05, .42), ("red", "white", "roof_blue")[k % 3], .01, None))
+        e.append(((-.4 + 7.5 * u, 1.5, 4.7 - .9 * (1 - (2 * u - 1) ** 2)), (.36, .05, .42), ("red", "white", "roof_blue")[k % 3], .01, None))
     show(build_boxes("Election", e), 480, 630)
     # the bakery, before and after
     root = homes["bakery"][0]
@@ -1359,28 +1359,28 @@ def build_particles():
 # ------------------------------------------------------------------------------------------------------- cameras
 # start, camera A>B, target A>B, lens, f-stop, focus (actor or point), faces to protect, optional (from, to, amount) shakes
 SHOTS = [
-    dict(f=0, cam=((3.25, -7.0, 1.5), (3.2, -6.5, 1.6)), at=((3.2, -2, 1.75), (3.2, -2, 1.85)), lens=27, fs=2.8, focus="milo", who=("milo",)),
+    dict(f=0, cam=((3.25, -4.9, 1.55), (3.2, -6.5, 1.65)), at=((3.2, -2, 1.5), (3.2, -2, 1.9)), lens=27, fs=2.8, focus="milo", who=("milo",)),
     dict(f=66, cam=((-7.0, .3, 1.75), (-7.1, .7, 1.8)), at=((-7.3, 4.6, 1.25), (-7.3, 4.6, 1.5)), lens=29, fs=2.8, focus="jax", who=("jax",)),
     dict(f=138, cam=((-9.9, .4, 1.6), (-9.3, .2, 1.7)), at=((-7.5, 6, 1.9), (-7.4, 6, 1.95)), lens=28, fs=3.2, focus="jax", who=("jax@192",)),
-    dict(f=204, cam=((6.6, -.6, 1.7), (6.75, -.1, 1.65)), at=((6.9, 4.3, 1.75), (7.0, 4.3, 1.65)), lens=28, fs=2.8, focus="baker", who=("baker",)),
-    dict(f=276, cam=((.45, -4.6, 1.6), (.5, -4.0, 1.6)), at=((.4, .6, 1.5), (.5, .6, 1.5)), lens=32, fs=2.8, focus="milo", who=("milo", "grandma")),
+    dict(f=204, cam=((6.75, .2, 1.7), (6.9, .8, 1.65)), at=((6.9, 4.3, 1.75), (7.0, 4.3, 1.65)), lens=28, fs=2.8, focus="baker", who=("baker",)),
+    dict(f=276, cam=((.45, -4.0, 1.6), (.5, -3.5, 1.6)), at=((.45, .6, 1.6), (.5, .6, 1.65)), lens=32, fs=2.8, focus="milo", who=("milo", "grandma")),
     dict(f=342, cam=((-3.9, -10.6, 1.5), (-3.9, -13.2, 1.9)), at=((-4, -5, 1.5), (-4, -5, 2.6)), lens=28, fs=4, focus="todd", who=("todd",)),
-    dict(f=414, cam=((-3.6, -15.8, 1.6), (-3.7, -14.8, 1.7)), at=((-3.9, -5, 2.9), (-3.9, -5, 2.8)), lens=27, fs=5.6, focus="todd", who=("t2",)),
-    dict(f=480, cam=((3.3, -8.6, 2.5), (3.35, -7.7, 2.4)), at=((3.35, .9, 1.9), (3.35, .9, 1.9)), lens=27, fs=4, focus="cand_a", who=()),
-    dict(f=552, cam=((3.35, -6.6, 1.5), (3.35, -9.8, 1.7)), at=((3.38, .9, 1.7), (3.38, .9, 2.7)), lens=25, fs=5.6, focus="cand_a", who=()),
+    dict(f=414, cam=((-4.1, -17.0, 1.7), (-4.2, -16.2, 1.8)), at=((-4.35, -5, 2.9), (-4.4, -5, 2.9)), lens=27, fs=5.6, focus="todd", who=("t2",)),
+    dict(f=480, cam=((3.3, -6.7, 2.6), (3.35, -6.0, 2.5)), at=((3.4, .9, 2.3), (3.4, .9, 2.25)), lens=27, fs=4, focus="cand_a", who=()),
+    dict(f=552, cam=((3.35, -3.9, 2.1), (3.35, -10.0, 1.9)), at=((3.38, .9, 2.2), (3.38, .9, 3.3)), lens=25, fs=5.6, focus="cand_a", who=()),
     dict(f=630, cam=((5.4, -7.8, 1.5), (5.4, -7.0, 1.55)), at=((5.6, 3, 2.8), (5.5, 3, 2.5)), lens=25, fs=5.6, focus="baker", who=("milo@668", "baker@668"),
          shake=((641, 652, .55),)),
-    dict(f=702, cam=((2.6, -11.0, 3.0), (2.9, -9.6, 1.9)), at=((3.0, -5.2, 1.4), (3.05, -5.2, 1.5)), lens=29, fs=3.2, focus="milo", who=("milo",)),
+    dict(f=702, cam=((2.6, -11.0, 3.0), (2.95, -8.7, 1.8)), at=((3.0, -5.2, 1.4), (3.05, -5.2, 1.6)), lens=29, fs=3.2, focus="milo", who=("milo",)),
     dict(f=774, cam=((2.6, -11.2, 1.6), (2.7, -10.6, 1.6)), at=((2.5, 0, 2.6), (2.6, 0, 2.5)), lens=25, fs=5.6, focus="milo", who=("milo",)),
     dict(f=852, cam=((6.0, -11.9, 2.6), (6.2, -11.3, 2.9)), at=((6.45, -7.5, .8), (6.45, -7.4, -.5)), lens=28, fs=4, focus="milo", who=("milo",)),
     dict(f=924, cam=((6.35, -10.9, 2.7), (6.3, -10.4, 2.4)), at=((6.2, -7.4, -1.0), (6.1, -7.1, -.8)), lens=30, fs=4, focus="milo", who=("milo",)),
     dict(f=966, cam=((3, -31, 6), (6, -212, 34)), at=((3, 0, 3), (1.5, -34, -36)), lens=26, fs=32, focus=(3, 0, 0), who=()),
     dict(f=1056, cam=((-26, -150, -34), (-20, -138, -36)), at=((.5, -34, -50), (.5, -34, -52)), lens=27, fs=32, focus=(0, -35, -50), who=()),
-    dict(f=1128, cam=((8, -112, -50), (5, -96, -49)), at=((.5, -34, -48), (.5, -34, -47)), lens=26, fs=32, focus=(0, -35, -46), who=(), shake=((1166, 1180, 3.0),)),
+    dict(f=1128, cam=((8, -126, -50), (5, -112, -49)), at=((.5, -34, -48), (.5, -34, -47)), lens=26, fs=32, focus=(0, -35, -46), who=(), shake=((1166, 1180, 3.0),)),
     dict(f=1200, cam=((14, -178, 14), (12, -166, 10)), at=((1.5, -34, -32), (1.5, -34, -31)), lens=27, fs=32, focus=(0, -35, -40), who=()),
-    dict(f=1272, cam=((2.6, -10.2, 1.7), (2.9, -9.4, 1.7)), at=((2.7, -3.5, 1.6), (2.9, -3.5, 1.6)), lens=27, fs=5.6, focus="milo", who=("milo", "grandma", "baker")),
+    dict(f=1272, cam=((2.9, -9.9, 1.7), (3.1, -9.2, 1.7)), at=((3.1, -3.5, 1.6), (3.2, -3.5, 1.6)), lens=27, fs=5.6, focus="milo", who=("milo", "grandma", "baker")),
     dict(f=1332, cam=((3.1, -9.0, 1.7), (3.1, -9.9, 1.8)), at=((3.1, -3.8, 1.6), (3.1, -3.8, 1.95)), lens=28, fs=5.6, focus="milo", who=("milo",)),
-    dict(f=1392, cam=((6, -196, 34), (7, -214, 40)), at=((1.5, -34, -30), (1.5, -34, -28)), lens=26, fs=32, focus=(0, -35, -20), who=()),
+    dict(f=1392, cam=((4, -112, 26), (7, -184, 34)), at=((1.5, -30, 2), (1.5, -34, -24)), lens=26, fs=32, focus=(0, -35, -20), who=()),
 ]
 
 
