@@ -1310,7 +1310,7 @@ def build_action_props(cast, homes):
     b += [((x, 1.6, 2.2), (.12, .12, 4.4), "log", .01, None) for x in (.7, 5.7)] + [((x + .02, 1.54, 3.7), (.9, .05, .9), "bag", .02, None) for x in (1.2, 5.2)] + [((x + .02, 1.50, 3.7), (.34, .05, .34), "petal", .01, None) for x in (1.2, 5.2)]
     show(build_boxes("Podium", b), 864, 936)
     # 15-16
-    p2 = portal(934, 975, 3.2, 2.6, 2.3)
+    p2 = portal(936, 975, 3.2, 2.6, 2.3)
     p2.name = "Portal_big"
     for f, y in ((951, .4), (974, -.4)):
         dust(f, (3.2, y - 1, .1), 18, 3.4, .26, "path")
