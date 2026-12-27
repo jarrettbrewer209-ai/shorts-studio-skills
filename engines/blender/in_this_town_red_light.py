@@ -776,15 +776,13 @@ def cast_and_animate():
 
     # 1 | 0-72 | "In this town, when the light turns red, everybody freezes."
     cut(0, milo, t0, t1, grandma)
-    place(milo, 0, 2.55, -2.3, 14, mouth=.9, mouthw=1.4, brow=.6)
-    stride(milo, 0, 26, 3.35, -2.5, 7)
-    talk(milo, 1, 22, 1.0, .9)
-    place(t0, 0, 5.6, -.9, -90, brow=.4)
-    stride(t0, 0, 26, 4.5, -.9, 6)
-    place(t1, 0, .6, -.3, 90)
-    stride(t1, 0, 26, 2.1, -.3, 6)
-    place(grandma, 0, 6.6, .3, -90)
-    stride(grandma, 0, 26, 5.4, .3, 6)
+    place(milo, 0, 2.75, -2.0, 0, mouth=1.9, mouthw=1.2, brow=1.4, eyes=1.6, legL=-50, legR=50, armL=50, armR=-50)   # already running for his life
+    stride(milo, 0, 26, 2.45, -3.2, 5, 56)
+    milo.to(5, 9, turn=52)                                                       # there is a taxi
+    milo.to(13, 17, turn=0, mouth=2.3)
+    for a, x0, x1, y, yaw in ((t0, 6.0, 5.45, -1.7, -90), (t1, .4, 1.15, -.6, 90), (grandma, 6.2, 5.6, .5, -90)):
+        place(a, 0, x0, y, yaw, brow=1.2, eyes=1.5, mouth=1.4, legL=-44, legR=44)
+        stride(a, 0, 26, x1, y, 5, 44)
 
     # 2 | 72-138 | "Not just the cars. Everybody. Mid-bite, mid-step, whatever."
     cut(72, milo, t2, t1)
@@ -1150,13 +1148,18 @@ def build_action_props(cast):
         o.rotation_euler[2] = 0 if v < 0 else math.pi
         o.location[0] = x
         y, pts = y0, []
+        first = i == 0                                      # the hook: this one is not slowing down
         for (a, c), (e, _) in zip(LIGHT, LIGHT[1:] + [(END + 5, "")]):
             if c in "gy":                                   # every green light sends the next car down the road
                 y = y0 + v * min(e - a, 60)
-                pts += [(a, y0, L), (min(e, a + 60) - 1, y, C)]
+                pts += [(a, 6.4, L), (e - 1, -.75, C)] if first and a == 0 else [(a, y0, L), (min(e, a + 60) - 1, y, C)]
             else:
-                pts += [(a, y, C)]
+                pts += [(a, -.75 if first and a == 27 else y, C)]
         keys(o, "location", 1, pts)
+        if first:
+            keys(o, "location", 0, [(0, 3.85, C), (72, x, C)])
+            keys(o, "rotation_euler", 0, [(0, 0, C), (24, 0, "QUAD"), (27, .05, C), (72, 0, C)])       # brakes
+            keys(o, "rotation_euler", 2, [(0, 0, C), (12, 0, "SINE"), (27, .12, C), (72, 0, C)])
     # what people were holding
     hd = hotdog()
     hold(hd, cast["milo"], "Arm.R", (.02, -.68, .10), (math.radians(-60), 0, math.radians(90)), 72, 138)
@@ -1195,7 +1198,7 @@ def build_action_props(cast):
     nest = build_boxes("Nest", [((math.cos(k * .785) * .20, math.sin(k * .785) * .20, .03 * (k % 2)), (.20, .12, .10), "spruce" if k % 2 else "log", .02, None) for k in range(8)] + [((0, 0, -.02), (.34, .34, .06), "log", .01, None)])
     hold(nest, cast["milo"], "Head", (0, .59, 0), (math.radians(-90), 0, 0), 684, 864)
     P = pigeon
-    P(27, 72, 5.6, -3.2, to=(4.2, -3.4))                                          # look who is still walking
+    P(27, 72, 5.0, -3.5, to=(3.1, -3.75))                                          # look who is still walking
     P(90, 138, 1.3, -3.0, to=(2.5, -3.3)), P(158, 204, 5.4, -3.0, to=(4.4, -3.2)), P(218, 276, 3.1, -2.9, 0, 10), P(293, 342, 1.0, -3.0, to=(2.1, -3.2))
     P(612, 684, 2.2, -3.2, to=(3.3, -3.3)), P(636, 684, 4.0, -3.0, 0, -40), P(648, 684, 1.9, -2.2, 0, 60), P(660, 684, 3.05, -2.5, 1.86, 0, .9), P(656, 684, 5.0, -.65, 1.80, -40, .9)
     P(684, 804, 3.1, -2.34, 1.80, 0, 1.05, "mama", None, False)
@@ -1315,7 +1318,7 @@ def build_particles():
 # ------------------------------------------------------------------------------------------------------- cameras
 # start, camera A>B, target A>B, lens, f-stop, focus (actor or point), faces to protect, optional (from, to, amount) shakes
 SHOTS = [
-    dict(f=0, cam=((3.0, -7.2, 1.5), (3.05, -6.7, 1.5)), at=((3.0, -1.6, 2.0), (3.05, -1.6, 1.95)), lens=27, fs=5, focus="milo", who=("milo",)),
+    dict(f=0, cam=((3.0, -7.3, 1.35), (3.05, -6.6, 1.35)), at=((3.0, -1.6, 1.85), (3.05, -1.6, 1.8)), lens=27, fs=5, focus="milo", who=("milo",)),
     dict(f=72, cam=((3.05, -7.0, 1.5), (3.05, -6.4, 1.5)), at=((3.05, -1.9, 1.6), (3.05, -1.9, 1.55)), lens=28, fs=5, focus="milo", who=("milo",)),
     dict(f=138, cam=((3.0, -7.4, 1.3), (3.0, -7.0, 1.3)), at=((3.0, -1.6, 2.0), (3.0, -1.6, 2.05)), lens=27, fs=5, focus="jax", who=("jax", "milo")),
     dict(f=204, cam=((3.1, -7.0, 1.5), (3.1, -6.3, 1.5)), at=((3.1, -1.9, 1.55), (3.1, -1.9, 1.5)), lens=28, fs=5, focus="milo", who=("milo", "grandma")),
