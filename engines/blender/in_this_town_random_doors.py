@@ -152,7 +152,7 @@ def make_textures():
     t["tile"] = np.tile(hexc("eef0ea"), (16, 16, 1)) * (.96 + .04 * rng("tile").random((16, 16, 1)))
     t["tile"][::8] = t["tile"][:, ::8] = hexc("c3c9c6")
     t["checker"] = np.array([[hexc(("d8433b", "f4efe4")[(i // 8 + j // 8) % 2]) for j in range(16)] for i in range(16)])
-    for name, c in (("space", "05060f"), ("star", "fff6d8"), ("litdoor", "c81e1a"), ("kidtop", "6ec3e8"), ("gold", "ffc62e"), ("navy", "2c3346"), ("black", "14161c"), ("shadow", "07080c"), ("white", "ffffff"),
+    for name, c in (("space", "030409"), ("star", "fff6d8"), ("litdoor", "c81e1a"), ("kidtop", "6ec3e8"), ("gold", "ffc62e"), ("navy", "2c3346"), ("black", "14161c"), ("shadow", "07080c"), ("white", "ffffff"),
                     ("wax", "efe6cf"), ("red", "d8433b"), ("cloud", "ffffff"), ("pinknose", "e8a0a0"), ("firefly", "fff6d8"), ("bread", "c98a45"), ("carrot", "ff7a22"), ("steam", "e8eef8"), ("petal", "f4d35e"), ("blade", "5a9c40"), ("halo", "ffe28a"), ("tear", "a8dcf4"), ("metalb", "2f333f"), ("pigeon", "9aa3b5"), ("pigeond", "717b90"), ("neck", "3f8f7c"), ("hoodie", "f47a1c"),
                     ("jaxgreen", "4fa36b"), ("lilac", "a96bb5"), ("beard", "5e3519"), ("blond", "e3c25a"), ("yellow", "f2b21c"), ("green", "3f8f5f"), ("paint", "eceae2"), ("sausage", "b8452e"),
                     ("cardboard", "b98a55"), ("bluebill", "2f6fb8"), ("glassd", "22324a"), ("headlight", "fff0c0"), ("litred", "ff1206"), ("lityellow", "ffa200"),
@@ -395,7 +395,7 @@ def build_town():
 
 # ------------------------------------------------------------------------------------------ the rest of the city
 # every place is its own little stage, far away from the others: the number is where its middle is on the x axis
-BATH, SUBWAY, BEACH, PARK, DINER, EX, BAKERY, MARKET, HALL, MOON, RED = 200, 280, 400, 520, 640, 700, 760, 820, 880, 1000, 1200
+BATH, SUBWAY, BEACH, PARK, DINER, EX, BAKERY, MARKET, HALL, CELLAR, MOON, RED = 200, 280, 400, 520, 640, 700, 760, 820, 880, 940, 2400, 1200
 ROOF, ROOFZ = 9.6, 18.9                                     # the top of the corner building
 STEP = 5.0                                                  # the red room repeats every 5 m, forever
 
@@ -464,7 +464,7 @@ def build_sets():
         for y in range(-10, 14):
             pond = 1 <= y <= 5 and -7 <= x <= -1
             b.append(((X + x + .5, y + .5, -.5 - .25 * pond), (1, 1, 1), "water" if pond else "path" if x in (0, 1) and y < 3 or y in (-3, -2) else "grass_top", .01, "fit"))
-    p.append(((X, 60, -.6), (240, 160, 1), "grass_top", .01, None))
+    p.append(((X, 60, -.6), (100, 160, 1), "grass_top", .01, None))
     for x, y, m in ((-4.4, 7.5, "leaves"), (3.6, 1.6, "leaves_pink"), (6.5, 5, "leaves"), (-7.5, -.5, "leaves_pink"), (1.5, 9.5, "leaves")):
         r = random.Random(int(x * 9 + y))
         p.append(((X + x, y, 1.3), (.45, .45, 2.8), "log", .03, None))
@@ -513,6 +513,13 @@ def build_sets():
     room(p, X, "roof_green", "oak", up="stone")
     p += [((X, -2.4, .012), (12, 1.7, .03), "rose", .01, None), ((X, -.05, 1.0), (13, .1, .1), "cream", .02, None)]
     p += [((X + x, -.18, 2.75), (.26, .26, .32), "lantern", .03, None) for x in (-2.9, -1.0, 1.0, 2.9)]
+    # --- the cellar with the red door
+    X = CELLAR
+    room(p, X, "cobble", "concrete", up="brickred")
+    p += [((X, -.22, 3.05 - k * .3), (13, .16, .16), ("metal", "roof_green")[k], .03, None) for k in range(2)] + [((X + x, -.24, 2.9), (.12, .22, .7), "metalb", .01, None) for x in (-2.4, 1.6, 4)]
+    p += [((X - 1.75, -.3, .55), (.7, .55, 1.1), "red", .04, None), ((X - 1.75, -.3, 1.9), (.18, .18, 1.7), "metal", .02, None), ((X - 1.75, -.6, .7), (.3, .06, .3), "gold", .03, None)]
+    p += [((X + 2.1, -.45, .32), (.8, .7, .62), "cardboard", .02, None), ((X + 2.1, -.45, .92), (.6, .6, .5), "cardboard", .02, None), ((X + 1.35, -.35, .22), (.5, .5, .42), "cardboard", .02, None)]
+    p += [((X + .1, -.3, 2.86), (.3, .3, .24), "lantern", .03, None)]
     # --- the moon
     X = MOON
     p += [((X, 40, 40), (300, 1, 260), "space", .01, None), ((X, 14, -.5), (300, 60, 1), "moon", .02, None)]
@@ -523,29 +530,34 @@ def build_sets():
     for x, y, q in ((-3.2, 3, 1.6), (2.9, 5, 2.0), (-1.0, 9, 2.4), (-2.4, -3.6, .8), (6, 10, 2.2)):                    # craters
         p += [((X + x + math.cos(t * .785) * q, y + math.sin(t * .785) * q, .06), (q * .72, q * .5, .3), "moon", .06, None) for t in range(8)] + [((X + x, y, .012), (q * 1.4, q * 1.4, .03), "metalb", .01, None)]
     p += [((X + r.uniform(-9, 9), r.uniform(11, 20), .3), (r.uniform(1, 3), 2, r.uniform(.8, 2.6)), "moon", .1, None) for _ in range(9)]
+    earth = []
     for i in range(-5, 6):                                  # home
         for j in range(-5, 6):
             for k in range(-5, 6):
                 q = i * i + j * j + k * k
                 if 20 < q <= 30 and j < 2:
                     land = math.sin(i * 1.1 + 2) + math.cos(k * .9 + i * .5) > .55
-                    b.append(((X - 3.6 + i * .8, 34 + j * .8, 17 + k * .8), (.8, .8, .8), "cloud" if abs(k) == 5 else "grass_top" if land else "water", .02, "fit"))
+                    earth.append(((X - 3.6 + i * .8, 34 + j * .8, 17 + k * .8), (.8, .8, .8), "cloud" if abs(k) == 5 else "grass_top" if land else "water", .02, "fit"))
+    build_boxes("Earth", earth, jitter=.06).visible_shadow = False
     # --- the red rooms, one after the other
     X = RED
-    q, left, right = [], [], []
-    for n in range(-4, 9):
-        y = n * STEP
+    left, right, top = [], [], []
+    for n in range(-7, 13):
+        y, q = n * STEP, []
         q += [((X + s * 1.75, y + 1.6, 1.8), (1.9, .24, 3.6), "wallp", .01, None) for s in (-1, 1)] + [((X, y + 1.6, 3.0), (1.6, .24, 1.2), "wallp", .01, None)]
         q += [((X + s * .87, y + 1.6, 1.2), (.16, .36, 2.4), "litdoor", .02, None) for s in (-1, 1)] + [((X, y + 1.6, 2.46), (1.9, .36, .16), "litdoor", .02, None)]
-        q += [((X, y - .3, 3.5), (.7, .7, .10), "lantern", .02, None), ((X, y - .9, .012), (1.5, 3.4, .03), "red", .01, None)]
+        top += [((X, y - .9, 3.68), (5.6, STEP, .12), "white", .01, None), ((X, y - .3, 3.55), (.7, .7, .10), "lantern", .02, None), ((X, y - .9, .012), (1.5, 3.4, .03), "red", .01, None)]
+        o = build_boxes("Redroom", q)
+        o.visible_shadow = False                            # the sun shines right through these walls
+        show(o, *((0, 852), (918, 1044), (1092, END + 9)) if n == -1 else ((0, 918), (1044, 1092), (1188, END + 9)) if n == 0 else ((0, END + 9),))       # out of the way of the camera
         left += [((X - 2.72, y - .9, 1.8), (.16, STEP, 3.6), "wallp", .01, None), ((X - 2.60, y - .9, .12), (.08, STEP, .24), "cream", .01, None)]
         right += [((X + 2.72, y - .9, 1.8), (.16, STEP, 3.6), "wallp", .01, None), ((X + 2.60, y - .9, .12), (.08, STEP, .24), "cream", .01, None), ((X + 2.6, y - .9, 2.0), (.06, .8, 1.0), "gold", .02, None), ((X + 2.56, y - .9, 2.0), (.04, .64, .84), "teal", .01, None)]
-    for name, boxes in (("Redroom", q), ("Redroom_left", left), ("Redroom_right", right)):
+    for name, boxes in (("Redroom_top", top), ("Redroom_left", left), ("Redroom_right", right)):
         o = build_boxes(name, boxes)
         o.visible_shadow = False                            # the sun shines right through these walls
         if name == "Redroom_left":
             show(o, (0, 1188), (1230, END + 9))
-    p += [((X, 0, -.1), (6, 120, .2), "oak", .01, None)]
+    p += [((X, 0, -.1), (44, 160, .2), "oak", .01, None)]
     build_boxes("Sets_blocks", b, jitter=.06)
     build_boxes("Sets_props", p, jitter=.04)
     build_skyline()
@@ -908,6 +920,7 @@ BOSS = dict(skin="e2ab8c", nose="cf9474", blush="ef9a86", hair="8d8d98", brow="6
 GIRL = dict(skin="c98f6b", nose="b67c58", blush="d9796a", hair="2b1a16", brow="2b1a16", eye="4a7a3c", top="f4d35e", trim="d9b23a", legs="3b5488", shoe="f0ede4", long=1)
 AWAY = dict(x=0, y=25, z=-60, big=1)                        # under the ground, where nobody can see
 FROZEN = []
+QUEUE = 8.4                                                 # for the kick they stand closer together
 KNOCK = (800, 822)                                          # his, and then the other one
 
 
@@ -963,7 +976,7 @@ def cast_and_animate():
     milo.to(94, 98, eyes=1.6, brow=1.4, mouth=.3, look=.4)
     milo.to(108, 111, look=-.4)
     milo.to(118, 122, look=0, armR=40, eyes=.7, brow=-.1, mouth=.3, mouthw=1.4)
-    for a, x, y, yaw in ((boss, 1.05, -1.3, -44), (t3, -1.35, -1.0, 40), (t0, 2.1, -.5, -50)):
+    for a, x, y, yaw in ((boss, 1.05, -1.3, -44), (t3, 1.75, -2.0, -50), (t0, -1.3, -2.4, 40)):
         place(a, 66, SUBWAY + x, y, 0, yaw, eyes=1.1, brow=.6, mouth=.2, armL=70 if a is boss else 10)
         a.to(86, 92, lean=-8, eyes=1.5, brow=1.3)
 
@@ -1044,32 +1057,31 @@ def cast_and_animate():
     wave(jax, 540, 574, "outR", 20, 60, 5)
 
     # 10 | 576-648 | "Nine knocks, your ex's house. Don't do nine."
-    cut(576, jax, milo, girl)
+    cut(576, jax, girl)
     place(girl, 576, EX + .95, -1.9, 0, -30, angry=22, brow=-.5, eyes=1.0, mouth=.3, mouthw=1.3, armL=66, armR=66, outL=-46, outR=-46)
-    place(jax, 576, EX - .55, -1.9, 0, 34, eyes=1.5, brow=1.3, mouth=1.0, mouthw=1.8, armR=140, outR=-10)
+    place(jax, 576, EX - .8, -1.9, 0, 34, eyes=1.5, brow=1.3, mouth=1.0, mouthw=1.8, armR=140, outR=-10)
     wave(jax, 577, 593, "outR", -30, 0, 4)
     jax.to(597, 601, armR=10, mouth=.3, mouthw=1.8, eyes=1.8, brow=1.7)
     girl.to(606, 610, armR=92, outR=-6, armL=10, outL=10, mouth=1.8, mouthw=1.2, angry=28, lean=10)                      # OUT
     talk(girl, 611, 630, 1.8, 1.0)
     jax.to(612, 616, yaw=8, turn=10, lean=-6)
     jax.to(630, 634, turn=-6, angry=-18, eyes=.8, brow=.9, mouth=.25, mouthw=1.1, nod=8)                                  # do not do nine
-    place(milo, 576, EX - 1.5, -1.0, 0, 24, eyes=1.5, brow=1.4, mouth=.3, lean=-6)
 
     # 11 | 648-720 | "So I stopped paying rent. I live in the cereal aisle now."
     cut(648, milo, t2)
     place(milo, 648, MARKET + .1, -1.55, .42, 0, legL=86, legR=86, armL=70, armR=112, outL=-20, outR=-8, mouth=1.0, mouthw=1.5, brow=.5, eyes=.9)
     wave(milo, 649, 669, "armR", 84, 118, 5)
-    milo.to(672, 676, armR=60, armL=30, outL=60, mouth=.6, mouthw=1.8, eyes=1.0)
+    milo.to(672, 676, armR=60, armL=50, outL=0, mouth=.6, mouthw=1.8, eyes=1.0)
     talk(milo, 676, 700, .9)
     milo.to(702, 706, turn=30, mouth=.3, mouthw=1.7)
     place(t2, 648, MARKET + 3.6, -1.9, 0, -90)
-    t2.walk(664, 688, MARKET + 1.45, -1.9)
+    t2.walk(664, 688, MARKET + 1.6, -1.7)
     t2.to(690, 694, turn=0, yaw=-60, eyes=1.7, brow=1.5, mouth=.6, mouthw=.7)
 
     # 12 | 720-786 | "But there's one red door nobody can figure out."
     cut(720, milo, jax)
-    place(milo, 720, HALL - 1.0 + 9, -2.0, 0, 150, eyes=1.2, brow=.7)
-    place(jax, 720, HALL + 1.0 + 9, -2.0, 0, -150, eyes=1.2, brow=.7)
+    place(milo, 720, CELLAR - 1.0, -2.0, 0, 150, eyes=1.2, brow=.7)
+    place(jax, 720, CELLAR + 1.0, -2.0, 0, -150, eyes=1.2, brow=.7)
     milo.to(738, 743, yaw=30, eyes=1.4, brow=1.2, mouth=.5)
     talk(milo, 744, 762, .8)
     jax.to(746, 751, yaw=-24, armL=40, armR=40, outL=60, outR=60, mouth=.4, mouthw=1.5, brow=1.4)                        # no idea
@@ -1077,14 +1089,14 @@ def cast_and_animate():
 
     # 13 | 786-852 | "I knocked once. And something knocked back."
     cut(786, milo, jax)
-    place(milo, 786, HALL - .5 + 9, -1.2, 0, 42, eyes=1.2, brow=.5, mouth=.3, armL=96, outL=30)
+    place(milo, 786, CELLAR - .5, -1.2, 0, 42, eyes=1.2, brow=.5, mouth=.3, armL=96, outL=30)
     milo.to(KNOCK[0] - 3, KNOCK[0], "SINE", armL=74)
     milo.to(KNOCK[0], KNOCK[0] + 4, "SINE", armL=96)
     milo.to(810, 814, look=.4)
     milo.to(KNOCK[1] + 2, KNOCK[1] + 6, eyes=1.9, brow=1.8, mouth=.9, mouthw=.7, lean=-14, armL=50, armR=50, outL=50, outR=50, turn=-30)
-    place(jax, 786, HALL + 1.0 + 9, -1.9, 0, -28, eyes=1.2, brow=.6)
+    place(jax, 786, CELLAR + .72, -1.9, 0, -28, eyes=1.2, brow=.6)
     jax.to(KNOCK[1] + 3, KNOCK[1] + 7, eyes=1.9, brow=1.8, mouth=1.6, mouthw=.9, armL=150, armR=150, outL=-20, outR=-20)
-    jax.to(KNOCK[1] + 10, 850, "QUAD", x=HALL + 13.5)                            # bye
+    jax.to(KNOCK[1] + 10, 850, "QUAD", x=CELLAR + 4.5)                            # bye
 
     # 14-18: the red room. Everybody does exactly what he does
     def all_put(f, dirs=180, **k):
@@ -1135,13 +1147,13 @@ def cast_and_animate():
     cut(1188, *(a for a, _ in milos))
     all_put(1188, armL=20, armR=20, outL=30, outR=30, angry=14, mouth=.6, mouthw=1.7)
     for a, n in milos:
-        a.put(1188, y=n * STEP + 1.0)
-    all_to(1192, 1198, "SINE", legR=-60, lean=12, armL=60, armR=-40)
-    all_to(1200, 1203, "QUART", legR=96, lean=-18, armL=-40, armR=60)
+        a.put(1188, x=RED, y=QUEUE + n * 1.45)
+    all_to(1199, 1206, "SINE", legR=-60, lean=12, armL=60, armR=-40)
+    all_to(1208, 1211, "QUART", legR=96, lean=-18, armL=-40, armR=60)
     for a, n in milos:                                                            # everybody gets it at the same time
-        a.to(1204, 1230, "LINEAR", y=n * STEP + 9.5)
-        a.to(1204, 1212, "QUART", z=.75, legL=60, legR=70, lean=30, armL=120, armR=120, eyes=1.8, angry=0, brow=1.8, mouth=2.2, mouthw=1.0)
-        a.to(1212, 1230, "SINE", z=.5, pitch=-34)
+        a.to(1212, 1230, "LINEAR", y=QUEUE + n * 1.45 + 6.5)
+        a.to(1212, 1219, "QUART", z=.75, legL=60, legR=70, lean=30, armL=120, armR=120, eyes=1.8, angry=0, brow=1.8, mouth=2.2, mouthw=1.0)
+        a.to(1219, 1230, "SINE", z=.5, pitch=-34)
 
     # 21 | 1230-1290 | "And I went through every door in town."
     def fly(f, X, x0, x1, y0, y1, z0, z1, spin, *others):
@@ -1342,9 +1354,9 @@ def door(X, x, y, col, swing, inside=None, z=0.0, yaw=0.0, spans=((0, 9999),), w
     return fr, leaf
 
 
-def train(X, y, z, f0, f1, x0, x1):
+def train(X, y, z, f0, f1, x0, x1, n=5):
     b = []
-    for k in range(5):
+    for k in range(n):
         c = k * 8.2
         b += [((c, 0, 1.55), (8, 2.4, 2.7), "metal", .08, None), ((c, 0, 1.0), (8.03, 2.44, .34), "red", .02, None), ((c, 0, .2), (7.6, 2.0, .4), "black", .03, None), ((c, 0, 2.95), (7.6, 2.0, .2), "metalb", .05, None)]
         b += [((c - 3.1 + q * 1.24, -1.2, 1.95), (.86, .08, .84), "lantern" if q % 2 == 0 else "glass", .02, None) for q in range(6)]
@@ -1364,7 +1376,7 @@ def build_action_props(cast):
     milo = cast["milo"]
     # 1 + 24: the bathroom door. Not the bathroom.
     door(BATH, .62, .05, "roof_blue", [(0, 0, C), (4, 0, "BACK"), (10, 112, C), (1398, 0, C)], frame="cream", spans=((0, 66), (1398, END + 9)))
-    train(BATH, 2.6, -.1, 0, 66, -26, 30)
+    train(BATH, 2.6, -.1, 0, 66, -58, 0, 9)
     brush = build_boxes("Toothbrush", [((0, 0, 0), (.06, .06, .44), "kidtop", .01, None), ((0, -.05, .18), (.07, .07, .14), "white", .01, None)])
     hold(brush, milo, "Arm.R", (0, -.72, .10), (math.radians(80), 0, 0), (0, 138), (1398, END + 9))
     # 2: the platform
@@ -1407,8 +1419,8 @@ def build_action_props(cast):
     # 7: the hallway, 12-13: the red door at the end of it
     for x, col in ((-2.3, "yellow"), (-.75, "roof_blue"), (.85, "green"), (2.4, "lilac")):
         door(HALL, x, -.05, col, [(0, 0, C)], spans=((414, 480),), frame="cream")
-    door(HALL + 9, .1, -.06, "litdoor", [(0, 0, C)] + [k for f in KNOCK for k in ((f, 0, "SINE"), (f + 2, 2.5 if f == KNOCK[1] else .8, "SINE"), (f + 5, 0, C))], spans=((720, 852),), frame="black", h=2.4, w=1.4)
-    dust(KNOCK[1], (HALL + 9.1, -.5, 1.6), 14, 1.1, .10, "red")
+    door(CELLAR, .1, -.06, "litdoor", [(0, 0, C)] + [k for f in KNOCK for k in ((f, 0, "SINE"), (f + 2, 2.5 if f == KNOCK[1] else .8, "SINE"), (f + 5, 0, C))], spans=((720, 852),), frame="black", h=2.4, w=1.4)
+    dust(KNOCK[1], (CELLAR + .1, -.5, 1.6), 14, 1.1, .10, "red")
     # 8: one knock
     at(build_boxes("Pizza", [((0, 0, .02), (.95, .95, .06), "bread", .02, None), ((0, 0, .055), (.80, .80, .03), "petal", .01, None)] + [((dx * .22, dy * .22, .08), (.14, .14, .02), "sausage", .01, None) for dx, dy in ((0, 0), (1, 1), (-1, 1), (1, -1), (-1, -1))]), DINER + .1, -.95, 1.2, 0, (480, 528), (1260, 1268))
     slice_ = lambda: build_boxes("Slice", [((0, 0, 0), (.22, .30, .05), "petal", .01, None), ((0, .15, .01), (.26, .08, .08), "bread", .02, None), ((0, -.03, .035), (.10, .10, .02), "sausage", .005, None)])
@@ -1443,7 +1455,7 @@ def build_action_props(cast):
         leaf.location = (RED - .78, n * STEP + 1.78, 0)
         keys(leaf, "rotation_euler", 2, [(0, 0, C), (852, 0, C), (862, 0, "SINE"), (874, math.radians(108), C)])
         leaf.visible_shadow = False
-        show(leaf, 852, 1230)
+        show(leaf, *(((918, 1044), (1092, 1188)) if n == -1 else ((852, 918), (1044, 1092)) if n == 0 else ((852, 1188),)))
         if a:
             hold(sandwich(), cast[a], "Arm.R", (0, -.74, .08), (math.radians(80), 0, 0), (852, 1068))
         s = sandwich()
@@ -1458,7 +1470,7 @@ def build_action_props(cast):
 
 def build_particles():
     r = random.Random(11)
-    zones = [((X - 5, X + 5, -4, 8, .4, 5), 14) for X in (BATH, SUBWAY, BEACH, PARK, DINER, EX, BAKERY, MARKET, HALL, HALL + 9)] + [((ROOF - 5, ROOF + 5, 5, 16, ROOFZ + .5, ROOFZ + 6), 16)]
+    zones = [((X - 5, X + 5, -4, 8, .4, 5), 14) for X in (BATH, SUBWAY, BEACH, PARK, DINER, EX, BAKERY, MARKET, HALL, CELLAR)] + [((ROOF - 5, ROOF + 5, 5, 16, ROOFZ + .5, ROOFZ + 6), 16)]
     mesh = None
     for (x0, x1, y0, y1, z0, z1), n in zones:
         for _ in range(n):
@@ -1506,7 +1518,7 @@ def S(f, X, y=-7.0, z=1.9, push=.5, ty=-1.8, tz=1.8, lens=28, fs=6.3, focus="mil
 
 SHOTS = [
     S(0, BATH, -6.4, 1.8, .7, -1.0, 1.7, who=("milo",), shake=((9, 44, .10),)),
-    S(66, SUBWAY, who=("milo", "boss", "t3"), ty=-2.0),
+    S(66, SUBWAY, who=("milo", "boss"), ty=-2.0),
     S(138, BEACH, -7.2, 1.7, .5, -1.4, 1.65, fs=9, focus="grandma", who=("grandma",)),
     S(204, MOON, -7.0, 1.6, .5, -1.4, 2.0, fs=11, focus="t1", who=("t1",), lens=26),
     S(264, ROOF, 1.0, ROOFZ + 1.9, .6, 6.3, ROOFZ + 1.75, fs=9, who=("milo",)),
@@ -1515,16 +1527,16 @@ SHOTS = [
     S(480, DINER, -7.2, who=("milo", "jax", "baker"), ty=-2.0),
     S(528, PARK, -7.6, who=("milo", "jax"), fs=9),
     S(576, EX, -7.2, who=("jax", "girl")),
-    S(648, MARKET, -7.2, 2.1, who=("milo", "t2@690-720"), ty=-1.8, tz=1.65),
-    S(720, HALL + 9, who=("milo@744-786", "jax@752-786")),
-    S(786, HALL + 9, -5.8, 1.8, .5, -1.3, 1.75, lens=30, who=("milo", "jax@786-830"), shake=((KNOCK[1], KNOCK[1] + 16, .10),)),
-    dict(f=852, cam=((RED + .15, -5.4, 1.95), (RED + .15, -4.5, 1.95)), at=((RED, 3, 1.75), (RED, 3, 1.75)), lens=26, fs=11, focus="m1", who=("m1",), fill=1.0),
-    dict(f=918, cam=((RED + 1.15, 4.4, 1.85), (RED + 1.0, 3.7, 1.85)), at=((RED + .10, -.6, 1.75), (RED + .10, -.6, 1.75)), lens=28, fs=9, focus="milo", who=("milo", "b1"), fill=2.0),
-    dict(f=984, cam=((RED + 1.25, 4.4, 2.0), (RED + 1.15, 4.0, 2.0)), at=((RED + .15, -.8, 1.8), (RED + .15, -.8, 1.8)), lens=27, fs=13, focus="milo", who=("milo", "b1"), fill=2.0),
-    dict(f=1044, cam=((RED + .45, -5.4, 2.2), (RED + .45, -5.0, 2.2)), at=((RED, 3, 1.75), (RED, 3, 1.75)), lens=26, fs=11, focus="milo", who=("m1",), fill=1.0),
-    dict(f=1092, cam=((RED + 1.05, 3.9, 1.85), (RED + 1.0, 3.7, 1.85)), at=((RED + .10, -.6, 1.75), (RED + .10, -.6, 1.75)), lens=28, fs=9, focus="milo", who=("milo",), fill=2.0),
+    S(648, MARKET, -7.2, 2.1, dx=.42, who=("milo", "t2@690-720"), ty=-1.8, tz=1.65),
+    S(720, CELLAR, who=("milo@744-786", "jax@752-786")),
+    S(786, CELLAR, -5.8, 1.8, .5, -1.3, 1.75, lens=30, who=("milo", "jax@786-830"), shake=((KNOCK[1], KNOCK[1] + 16, .10),)),
+    dict(f=852, cam=((RED + .95, -5.4, 2.0), (RED + .95, -4.7, 2.0)), at=((RED + .15, 3, 1.75), (RED, 3, 1.75)), lens=26, fs=11, focus="m1", who=(), fill=1.0),
+    dict(f=918, cam=((RED + 1.15, 4.4, 1.85), (RED + 1.0, 3.7, 1.85)), at=((RED - .10, -.6, 1.75), (RED - .10, -.6, 1.75)), lens=28, fs=9, focus="milo", who=("milo", "b1"), fill=2.0),
+    dict(f=984, cam=((RED + 1.25, 4.4, 2.0), (RED + 1.15, 4.0, 2.0)), at=((RED - .10, -.8, 1.8), (RED - .10, -.8, 1.8)), lens=27, fs=13, focus="milo", who=("milo", "b1"), fill=2.0),
+    dict(f=1044, cam=((RED + .95, -5.4, 2.2), (RED + .95, -5.0, 2.2)), at=((RED + .15, 3, 1.75), (RED, 3, 1.75)), lens=26, fs=11, focus="milo", who=(), fill=1.0),
+    dict(f=1092, cam=((RED + 1.05, 3.9, 1.85), (RED + 1.0, 3.7, 1.85)), at=((RED - .10, -.6, 1.75), (RED - .10, -.6, 1.75)), lens=28, fs=9, focus="milo", who=("milo",), fill=2.0),
     dict(f=1128, cam=((RED + .75, 3.5, 1.8), (RED + .55, 2.6, 1.8)), at=((RED + .02, -.4, 1.7), (RED - .10, -.3, 1.65)), lens=30, fs=6, focus="milo", who=("milo",), fill=2.0),
-    dict(f=1188, cam=((RED - 13.5, 6.5, 2.6), (RED - 13.5, 8.0, 2.6)), at=((RED, 6.5, 1.8), (RED, 8.0, 1.8)), lens=25, fs=16, focus="m1", who=(), shake=((1202, 1216, .14),), fill=0),
+    dict(f=1188, cam=((RED - 7.6, 8.6, 2.0), (RED - 7.2, 9.7, 2.0)), at=((RED, 8.9, 1.75), (RED, 10.2, 1.75)), lens=27, fs=14, focus="m1", who=(), shake=((1210, 1224, .14),), fill=.8),
     S(1230, SUBWAY, who=(), ty=-2.0),
     S(1245, BEACH, -7.2, 1.7, .3, -1.4, 1.65, fs=9, focus="grandma", who=("grandma",)),
     S(1260, DINER, -7.2, 1.9, .3, who=(), ty=-2.0),
