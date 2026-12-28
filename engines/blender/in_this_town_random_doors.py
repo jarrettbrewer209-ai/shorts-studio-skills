@@ -963,11 +963,12 @@ def cast_and_animate():
 
     # 1 | 0-66 | "In this town, every door goes somewhere random."
     cut(0, milo)
-    place(milo, 0, BATH - .62, -1.35, 0, 24, armL=66, outL=16, armR=84, outR=14, mouth=.5, mouthw=1.6, brow=.5, eyes=.7)
-    milo.to(3, 7, "SINE", armL=30, outL=40)                                      # opens it
-    milo.to(9, 13, eyes=1.8, brow=1.7, mouth=1.8, mouthw=1.0, lean=-16, armL=70, armR=70, outL=60, outR=60, turn=30)     # that is a train
-    milo.shake(14, 40, "side", 5)
-    milo.to(42, 46, yaw=6, turn=-6, lean=0, eyes=1.1, brow=.2, mouth=.2, mouthw=1.5, armL=10, armR=84, outL=10, outR=10)    # every morning
+    place(milo, 0, BATH - .60, -3.1, 0, 14, armL=10, outL=10, armR=84, outR=14, mouth=1.2, eyes=1.6, brow=1.4)      # starts in the middle of the crash
+    milo.to(0, 5, "QUAD", z=.55, x=BATH - .68, armL=150, armR=150, outL=40, outR=40, mouth=1.8, eyes=1.9, brow=1.7, lean=10)
+    milo.to(5, 10, "QUAD", z=0)
+    milo.to(12, 16, turn=48, lean=-10, armL=60, armR=60, outL=50, outR=50)      # that is a train
+    milo.shake(17, 38, "side", 5)
+    milo.to(42, 46, yaw=6, turn=-6, lean=0, eyes=1.0, brow=.1, mouth=.2, mouthw=1.5, armL=10, armR=84, outL=10, outR=10)    # every morning
 
     # 2 | 66-138 | "I just wanted to brush my teeth. Now I'm on the subway."
     cut(66, milo, boss, t3, t0)
@@ -1366,6 +1367,41 @@ def train(X, y, z, f0, f1, x0, x1, n=5):
     return show(o, f0, f1)
 
 
+def train_nose(X, f0, f1):
+    """The front of a subway train, much too big for a bathroom door, coming through it anyway. A pigeon is driving."""
+    b = [((0, 4, 1.75), (2.5, 8, 2.9), "metal", .12, None), ((0, .02, .55), (2.54, .2, .5), "red", .06, None), ((0, 4, .55), (2.54, 8, .34), "red", .03, None), ((0, .1, .2), (2.2, .5, .3), "black", .04, None)]
+    b += [((0, -.04, 2.05), (1.9, .12, 1.15), "metalb", .05, None), ((0, -.09, 2.05), (1.7, .06, .97), "shadow", .03, None), ((0, -.04, 3.0), (1.1, .14, .3), "black", .03, None)]
+    b += [((-.36 + k * .18, -.12, 3.0), (.11, .04, .14), "gold", .01, None) for k in range(5)]
+    b += [((s * .88, -.10, 1.08), (.44, .16, .40), "metalb", .05, None) for s in (-1, 1)] + [((s * .88, -.19, 1.08), (.32, .06, .28), "lantern", .03, None) for s in (-1, 1)]
+    o = build_boxes("Trainnose", b)
+    o.location = (X, 0, .05)
+    keys(o, "location", 1, [(f0, -.25, "QUART"), (f0 + 8, -2.15, "SINE"), (f0 + 12, -1.95, "SINE"), (f0 + 16, -2.0, "SINE"), (f0 + 44, -2.0, "SINE"), (f1, -2.2, "CONSTANT")])
+    keys(o, "rotation_euler", 1, [(f0 + 8 + k * 2, math.radians((2.2, -2, 1.5, -1.2, .8, -.5, 0)[k]), "SINE") for k in range(7)])
+    show(o, f0, f1)
+    bird = pigeon(f0, f1, .1, -.32, 1.52, 8, s=1.75, kind="boss", peck=False)[0]
+    bird.parent = o
+    r = random.Random(5)
+    for k in range(26):                                     # what used to be the wall
+        t = r.uniform(0, math.pi)
+        x, z = X + 1.35 * math.cos(t), .5 + 2.6 * math.sin(t)
+        s = r.uniform(.16, .42)
+        c = build_boxes("Rubble", [((0, 0, 0), (s * 1.5, s, s), "teal" if k % 3 else "cream", .03, None)])
+        gx, gy, fall = x + (x - X) * r.uniform(.3, 1.1), r.uniform(-3.2, -.9), f0 + 9 + int(z * 3)
+        keys(c, "location", 0, [(f0, x, "LINEAR"), (fall, gx, "CONSTANT")])
+        keys(c, "location", 1, [(f0, -.35, "LINEAR"), (fall, gy, "CONSTANT")])
+        keys(c, "location", 2, [(f0, z, "QUAD"), (f0 + 3, z + .3, "QUAD"), (fall, s / 2, "CONSTANT")])
+        keys(c, "rotation_euler", 1, [(f0, 0, "LINEAR"), (fall, r.choice((-1, 1)) * math.pi, "CONSTANT")])
+        show(c, f0, f1)
+    leaf = build_boxes("Lostdoor", [((0, 0, 0), (1.17, .10, 2.18), "roof_blue", .02, None)] + [((0, -.06, z), (.74, .04, .7), "roof_blue", .03, None) for z in (-.48, .44)] + [((.42, -.11, -.06), (.10, .12, .10), "gold", .03, None)])
+    keys(leaf, "location", 0, [(f0, X + .1, "LINEAR"), (f0 + 15, X + .30, "CONSTANT")])
+    keys(leaf, "location", 1, [(f0, -.7, "LINEAR"), (f0 + 15, -3.45, "CONSTANT")])
+    keys(leaf, "location", 2, [(f0, 1.3, "QUAD"), (f0 + 5, 2.0, "QUAD"), (f0 + 15, .07, "CONSTANT")])
+    keys(leaf, "rotation_euler", 0, [(f0, 0, "LINEAR"), (f0 + 15, math.radians(-450), "CONSTANT")])
+    keys(leaf, "rotation_euler", 2, [(f0, 0, "LINEAR"), (f0 + 15, math.radians(16), "CONSTANT")])
+    show(leaf, f0, f1)
+    dust(f0 + 1, (X, -1.0, .3), 16, 2.4, .26, "white")
+
+
 def sandwich():
     return build_boxes("Sandwich", [((0, 0, z), (.34, .30, t), m, .02, None) for z, t, m in ((-.08, .08, "bread"), (-.03, .04, "green"), (0, .04, "red"), (.03, .04, "petal"), (.08, .08, "bread"))])
 
@@ -1375,8 +1411,8 @@ def build_action_props(cast):
     P = pigeon
     milo = cast["milo"]
     # 1 + 24: the bathroom door. Not the bathroom.
-    door(BATH, .62, .05, "roof_blue", [(0, 0, C), (4, 0, "BACK"), (10, 112, C), (1398, 0, C)], frame="cream", spans=((0, 66), (1398, END + 9)))
-    train(BATH, 2.6, -.1, 0, 66, -58, 0, 9)
+    door(BATH, .62, .05, "roof_blue", [(1398, 0, C)], frame="cream", spans=((1398, END + 9),))
+    train_nose(BATH + .28, 0, 66)
     brush = build_boxes("Toothbrush", [((0, 0, 0), (.06, .06, .44), "kidtop", .01, None), ((0, -.05, .18), (.07, .07, .14), "white", .01, None)])
     hold(brush, milo, "Arm.R", (0, -.72, .10), (math.radians(80), 0, 0), (0, 138), (1398, END + 9))
     # 2: the platform
@@ -1517,7 +1553,7 @@ def S(f, X, y=-7.0, z=1.9, push=.5, ty=-1.8, tz=1.8, lens=28, fs=6.3, focus="mil
 
 
 SHOTS = [
-    S(0, BATH, -6.4, 1.8, .7, -1.0, 1.7, who=("milo",), shake=((9, 44, .10),)),
+    S(0, BATH, -7.4, 1.75, .6, -1.5, 1.75, fs=9, who=("milo",), shake=((0, 16, .16),), fill=1.2),
     S(66, SUBWAY, who=("milo", "boss"), ty=-2.0),
     S(138, BEACH, -7.2, 1.7, .5, -1.4, 1.65, fs=9, focus="grandma", who=("grandma",)),
     S(204, MOON, -7.0, 1.6, .5, -1.4, 2.0, fs=11, focus="t1", who=("t1",), lens=26),
