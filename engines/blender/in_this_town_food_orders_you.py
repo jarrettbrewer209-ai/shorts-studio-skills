@@ -1,19 +1,45 @@
-"""In This Town: "The food orders you" (31 s, 1080x1920, 24 fps, Blender 4.2 LTS, Cycles, six places in one city).
+"""In This Town: "The food orders you" (1080x1920, 24 fps, Blender 4.2 LTS, Cycles, eleven places in one city).
 
-One file, no assets: every texture, block, character and light is generated here.
+One script, two videos: 31 s for YouTube Shorts and 60 s for TikTok (the same story with seven more scenes).
+No assets: every texture, block, character and light is generated here.
 
 RENDER TO MP4 (needs only Blender)
-    blender -b -P in_this_town_food_orders_you.py -- --out renders
+    blender -b -P in_this_town_food_orders_you.py -- --version tiktok --out renders
+    blender -b -P in_this_town_food_orders_you.py -- --version shorts --out renders
   Frames go to <out>/frames_<scale> as PNG first and are then encoded to MP4, so a stopped render continues where it
-  left off when you run the same command again.
+  left off when you run the same command again. Both versions share the frames: the second one is almost free.
 OTHER USES
-    ... -- --preview 40 500              still frames only
+    ... -- --preview 40 500              still frames only (numbers of the timeline in Blender, see TIKTOK below)
     ... -- --scale 25 --samples 12       fast, rough version of the whole film
     ... -- --vo voice.wav                put your recorded voiceover in the MP4
     ... -- --check                       framing check only (Shorts safe zone + nothing blocking a face)
-  In the Blender window: Scripting tab > open this file > Run Script, then Render > Render Animation.
+  In the Blender window: Scripting tab > open this file > Run Script, then Render > Render Animation (scenes in timeline
+  order: the Shorts version first, then the extra TikTok scenes).
 
-VOICEOVER (fast, like telling a friend; no music, no captions)
+VOICEOVER, TIKTOK (lines with * are only in this version; no music, no captions)
+    00.00-02.60  In this town, you don't order food. The food orders YOU.
+    02.80-04.80  A burger ordered me. With extra pickles.
+    05.05-07.60  Dave went out for sushi. Now he just goes around and around.
+    07.80-10.30  Jax went to the drive-thru. He came out in a bag.
+    10.55-12.60  Grandma got sent back. Too salty.
+    12.80-17.00  * The farmers market is worse. They squeeze you to see if you're ripe.
+    17.30-20.00  * Then my doorbell rang. It was a pizza.
+    20.30-23.00  * I said, "I didn't order a pizza." He said, "I know."
+    23.30-25.80  So I hid at the movies. The popcorn was already there.
+    26.05-30.20  * Then the ice cream truck came. I was the flavor of the day.
+    30.55-32.60  Then I got smart. I put on an apron.
+    32.80-34.80  Best job I ever had. They tip in fries.
+    35.05-37.80  * I even got employee of the month. I'm the only employee.
+    38.05-40.30  Until HE walked in.
+    40.55-42.10  The broccoli I hid under the table when I was six.
+    42.30-43.60  He remembered.
+    43.80-47.50  * I said, "Sorry, the kitchen is closed." He said, "Then why the apron?"
+    47.80-51.70  * So I ran. But he's a vegetable. He does cardio.
+    52.05-54.50  * He carried me back. Like leftovers.
+    54.80-56.40  He looked at the menu. He looked at me.
+    56.60-58.80  And he said... "I'll have HIM."
+
+VOICEOVER, SHORTS
     00.00-02.60  In this town, you don't order food. The food orders YOU.
     02.80-04.80  A burger ordered me. With extra pickles.
     05.05-07.60  Dave went out for sushi. Now he just goes around and around.
@@ -36,7 +62,8 @@ import sys
 import zlib
 from pathlib import Path
 
-FPS, END = 24, 744                      # frames 0..743 = 31.0 s
+FPS, SHORT, END = 24, 744, 1440         # frames 0..743 are the Shorts version (31 s), 744..1439 are the extra TikTok scenes
+TIKTOK = ((0, 306), (744, 996), (306, 372), (996, 1104), (372, 480), (1104, 1176), (480, 618), (1176, 1440), (618, 744))     # 60 s
 PX = 1.8 / 32                           # one character pixel (a character is 32 px = 1.8 m)
 SAFE = (0.04, 0.84, 0.08, 0.75)         # Shorts safe zone: left, right, top, bottom (fractions, from the top left)
 
@@ -52,14 +79,19 @@ def parse_args():
     p.add_argument("--samples", type=int, default=96, help="Cycles samples per pixel (default 96)")
     p.add_argument("--scale", type=int, default=100, help="resolution in percent of 1080x1920 (default 100)")
     p.add_argument("--preview", type=int, nargs="+", metavar="FRAME", help="render only these stills")
-    p.add_argument("--start", type=int, default=0, help="first frame")
-    p.add_argument("--end", type=int, default=END - 1, help="last frame")
+    p.add_argument("--version", choices=("tiktok", "shorts"), default="tiktok", help="60 s for TikTok or 31 s for YouTube Shorts (default tiktok)")
+    p.add_argument("--start", type=int, help="render only from this frame on, without making the MP4")
+    p.add_argument("--end", type=int, help="render only up to this frame, without making the MP4")
     p.add_argument("--vo", help="voiceover audio file to put in the MP4")
     p.add_argument("--cpu", action="store_true", help="do not use the GPU")
     p.add_argument("--check", action="store_true", help="only check framing, render nothing")
     p.add_argument("--share", action="store_true", help="several Blender processes render into the same folder at once")
     p.add_argument("--save-blend", action="store_true", help="also save the scene as a .blend file")
-    return p.parse_args(argv)
+    args = p.parse_args(argv)
+    args.part = args.start is not None or args.end is not None
+    args.start = args.start or 0
+    args.end = (SHORT if args.version == "shorts" else END) - 1 if args.end is None else args.end
+    return args
 
 
 # ------------------------------------------------------------------------------------------------ textures (16 px)
@@ -142,7 +174,7 @@ def make_textures():
     t["tile"] = np.tile(hexc("eef0ea"), (16, 16, 1)) * (.96 + .04 * rng("tile").random((16, 16, 1)))
     t["tile"][::8] = t["tile"][:, ::8] = hexc("c3c9c6")
     t["checker"] = np.array([[hexc(("d8433b", "f4efe4")[(i // 8 + j // 8) % 2]) for j in range(16)] for i in range(16)])
-    for name, c in (("bun", "d99a4e"), ("lid", "c98a45"), ("patty", "6a3d26"), ("fry", "f4c64a"), ("salmon", "f58a5c"), ("pickle", "6f9a34"), ("stalk", "a9cf72"), ("crown", "2f7d3a"), ("crown2", "3f9648"), ("orangeskin", "e07a2a"), ("star", "fff6d8"), ("kidtop", "6ec3e8"), ("gold", "ffc62e"), ("navy", "2c3346"), ("black", "14161c"), ("shadow", "07080c"), ("white", "ffffff"),
+    for name, c in (("bun", "d99a4e"), ("lid", "c98a45"), ("patty", "6a3d26"), ("fry", "f4c64a"), ("salmon", "f58a5c"), ("pickle", "6f9a34"), ("cheese", "f4c451"), ("crust", "b8763a"), ("banana", "f7d944"), ("cone", "c8904f"), ("scoop", "f39ab8"), ("tomato", "d9402f"), ("face", "d9a07a"), ("stalk", "a9cf72"), ("crown", "2f7d3a"), ("crown2", "3f9648"), ("orangeskin", "e07a2a"), ("star", "fff6d8"), ("kidtop", "6ec3e8"), ("gold", "ffc62e"), ("navy", "2c3346"), ("black", "14161c"), ("shadow", "07080c"), ("white", "ffffff"),
                     ("wax", "efe6cf"), ("red", "d8433b"), ("cloud", "ffffff"), ("pinknose", "e8a0a0"), ("firefly", "fff6d8"), ("bread", "c98a45"), ("carrot", "ff7a22"), ("steam", "e8eef8"), ("petal", "f4d35e"), ("blade", "5a9c40"), ("halo", "ffe28a"), ("tear", "a8dcf4"), ("metalb", "2f333f"), ("pigeon", "9aa3b5"), ("pigeond", "717b90"), ("neck", "3f8f7c"), ("hoodie", "f47a1c"),
                     ("jaxgreen", "4fa36b"), ("lilac", "a96bb5"), ("beard", "5e3519"), ("blond", "e3c25a"), ("yellow", "f2b21c"), ("green", "3f8f5f"), ("paint", "eceae2"), ("sausage", "b8452e"),
                     ("cardboard", "b98a55"), ("bluebill", "2f6fb8"), ("glassd", "22324a"), ("headlight", "fff0c0"), ("litred", "ff1206"), ("lityellow", "ffa200"),
@@ -314,6 +346,7 @@ def tower(b, x0, y0, w, d, h, wall, win="glass", floor=3, seed=0):
 # ------------------------------------------------------------------------------------------ the city, place by place
 # every place is its own little stage, far away from the others: the number is where its middle is on the x axis
 REST, SUSHI, CINEMA, DINING, DRIVE, CAFE = 200, 280, 360, 440, 800, 1000
+STAFF, MARKET, PORCH, TRUCK, STREET = 520, 1200, 1400, 1600, 1800                   # only in the TikTok version
 
 
 def room(p, X, wall, floor, up="brickred", w=13.0, h=3.4):
@@ -386,6 +419,67 @@ def build_sets():
     table(p, X - .35, -3.0, 2.7, 1.4, "yellow")
     build_boxes("Sets_props", p, jitter=.04)
     build_skyline()
+    build_tiktok_sets()
+
+
+def portrait(x, y, z, s=1.0):
+    """The employee of the month, in a gold frame."""
+    return [((x, y, z), (.92 * s, .08, 1.0 * s), "gold", .02, None), ((x, y - .04, z), (.76 * s, .05, .84 * s), "kidtop", .01, None), ((x, y - .07, z - .30 * s), (.62 * s, .04, .22 * s), "orangeskin", .01, None),
+            ((x, y - .08, z + .05 * s), (.42 * s, .05, .46 * s), "face", .01, None), ((x, y - .09, z - .10 * s), (.44 * s, .06, .18 * s), "beard", .01, None), ((x, y - .09, z + .27 * s), (.46 * s, .06, .12 * s), "beard", .01, None),
+            *[((x + q * .11 * s, y - .11, z + .10 * s), (.17 * s, .04, .13 * s), "black", .005, None) for q in (-1, 1)], *[((x + q * .11 * s, y - .13, z + .10 * s), (.12 * s, .03, .08 * s), "white", .005, None) for q in (-1, 1)], ((x, y - .13, z - .09 * s), (.18 * s, .03, .05 * s), "white", .005, None)]
+
+
+def build_tiktok_sets():
+    p = []
+    # --- the farmers market
+    X = MARKET
+    p += [((X, 5, -.1), (90, 60, .2), "path", .01, None)]
+    for dx, m in ((-6.0, "roof_blue"), (0, "red"), (6.0, "roof_green")):
+        p += [((X + dx + s * 2.5, y, 1.7), (.16, .16, 3.4), "spruce", .02, None) for s in (-1, 1) for y in (-.6, 1.4)] + [((X + dx - 2.5 + k * .5 + .25, -.0, 3.45), (.5, 2.8, .14), m if k % 2 else "white", .03, None) for k in range(10)]
+        p += [((X + dx - 2.5 + k * .5 + .25, -1.42, 3.25), (.5, .08, .42), m if k % 2 else "white", .03, None) for k in range(10)] + [((X + dx, .3, .45), (4.8, 1.3, .9), "oak", .03, None)]
+        for k in range(4):
+            fruit = ("tomato", "banana", "crown", "orangeskin")[k]
+            p += [((X + dx - 1.8 + k * 1.2, .1, 1.05), (1.0, .9, .30), "spruce", .03, None)] + [((X + dx - 2.13 + k * 1.2 + i * .22, -.15 + j * .25, 1.24 + .05 * (i % 2)), (.22, .22, .22), fruit, .07, None) for i in range(4) for j in range(3)]
+    p += [((X - .35, -2.9, .25), (3.1, 1.2, .5), "oak", .03, None)]                                                       # the crates in front
+    for cx in (X - .78, X - 2.0):
+        p += [((cx, -2.9 + s * .42, .72), (1.05, .08, .44), "cardboard", .02, None) for s in (-1, 1)] + [((cx + s * .49, -2.9, .72), (.08, .84, .44), "cardboard", .02, None) for s in (-1, 1)] + [((cx, -3.36, .72), (.5, .03, .26), "white", .01, None), ((cx, -3.38, .72), (.10, .02, .16), "green", .005, None), ((cx + .13, -3.38, .72), (.06, .02, .16), "green", .005, None)]
+    # --- my front door
+    X = PORCH
+    p += [((X, 5, -.1), (90, 60, .2), "concrete", .01, None), ((X - 3.40, .9, 3.6), (3.9, 2.0, 7.2), "brickred", .02, None), ((X + 2.40, .9, 3.6), (4.9, 2.0, 7.2), "brickred", .02, None), ((X - .75, .95, 4.95), (1.6, 2.0, 4.5), "brickred", .02, None)]
+    p += [((X - .75, 1.0, 1.35), (1.5, .1, 2.7), "lantern", .01, None), ((X - .75, -.14, 2.76), (1.9, .12, .24), "white", .03, None)] + [((X - .75 + s * .86, -.14, 1.35), (.20, .12, 2.7), "white", .03, None) for s in (-1, 1)]
+    p += [((X + x, -.14, z), (1.3, .1, 1.5), "glass", .02, "fit") for x in (-3.3, 1.6, 3.7) for z in (1.75, 4.6)] + [((X + x, -.24, z - .85), (1.5, .30, .14), "white", .03, None) for x in (-3.3, 1.6, 3.7) for z in (1.75, 4.6)] + [((X - .75, -.14, 4.6), (1.3, .1, 1.5), "glass", .02, "fit")]
+    p += [((X + 1.6, -.36, .98), (1.3, .34, .22), "spruce", .03, None)] + [((X + 1.1 + k * .25, -.36, 1.16), (.22, .24, .22), ("red", "yellow", "petal")[k % 3], .05, None) for k in range(5)]
+    p += [((X - .75, -.9, .08), (2.4, 1.6, .16), "stone", .03, None), ((X - .75, -1.0, .18), (1.3, .7, .04), "spruce", .01, None), ((X + .24, -.17, 1.5), (.16, .10, .22), "gold", .02, None)] + [((X + x, -1.1, .3), (.8, .8, .6), "stone", .04, None) for x in (-2.6, 2.7)] + [((X + x, -1.1, .95), (.95, .95, .9), "leaves", .06, None) for x in (-2.6, 2.7)]
+    # --- the park, where the truck stops
+    X = TRUCK
+    p += [((X, 24, -.1), (100, 40, .2), "leaves", .01, None), ((X, 0, -.1), (100, 9, .2), "asphalt", .01, None), ((X, -8.5, -.1), (100, 8, .2), "path", .01, None), ((X, 3.9, .06), (60, .5, .24), "concrete", .02, None)]
+    r = random.Random(8)
+    for tx, ty in ((-7, 7), (-3.6, 9), (3.4, 8), (6.8, 6.5), (.2, 11)):
+        p += [((X + tx, ty, 1.2), (.5, .5, 2.4), "log", .02, None)] + [((X + tx + i * .9, ty + j * .9, 2.9 + k * .9), (.92, .92, .92), "leaves", .05, None) for i in (-1, 0, 1) for j in (-1, 0, 1) for k in (0, 1, 2) if r.random() < (.95, .95, .45)[k]]
+    # --- the staff wall
+    X = STAFF
+    room(p, X, "teal", "checker", up="creamstone", h=4.3)
+    p += [q for i in range(5) for j in range(2) if i != 2 for q in portrait(X - 2.3 + i * 1.15, -.04, 2.05 + j * 1.15, .95)] + portrait(X, -.06, 2.95, 1.45)
+    p += [((X + q * .22, -.12, 3.86 - .05 * abs(q)), (.20, .06, .20), "yellow", .02, None) for q in (-2, -1, 0, 1, 2)]
+    p += [((X + s * 4.0, -.5, 1.1), (1.8, .8, 2.2), "roof_blue", .03, None) for s in (-1, 1)]
+    # --- the avenue: only the road; the shops move past it
+    X = STREET
+    p += [((X, 5, -.1), (120, 60, .2), "asphalt", .01, None)]
+    build_boxes("Sets_tiktok", p, jitter=.04)
+    sky = bpy.data.objects["Skyline"].data
+    for x, y in ((MARKET + 2, 22), (PORCH - 3, 26), (TRUCK + 4, 32), (STREET, 26), (STREET + 60, 26), (STREET - 60, 26)):
+        ob = bpy.data.objects.new("Skyline_tiktok", sky)
+        bpy.context.scene.collection.objects.link(ob)
+        ob.location = (x, y, 0)
+    b = [((0, .4, .08), (90, 3.6, .16), "concrete", .02, None)]                       # the shops
+    for k in range(-9, 10):
+        x, m = k * 4.6, ("brickred", "creamstone", "bluestone", "stone")[k % 4]
+        a = ("red", "roof_green", "yellow", "roof_blue", "petal")[k % 5]
+        b += [((x, 3.6, 2.9), (4.5, 3, 5.8), m, .03, None), ((x - .7, 2.06, 1.45), (2.4, .1, 1.7), "glass", .02, "fit"), ((x + 1.45, 2.06, 1.2), (1.0, .1, 2.2), a, .03, None), ((x, 1.7, 2.75), (4.2, .9, .16), a, .04, None), ((x, 1.28, 2.6), (4.2, .08, .34), "white", .03, None)]
+        b += [((x + q, 2.06, 4.4), (1.1, .1, 1.3), "glass", .02, "fit") for q in (-1.2, 1.2)] + [((x + 2.3, -.9, 1.6), (.12, .12, 3.2), "black", .02, None), ((x + 2.3, -.9, 3.3), (.36, .36, .44), "lantern", .04, None), ((x, -4.2, .012), (1.8, .16, .02), "white", .005, None)]
+        if k % 2:
+            b += [((x + .4, -.6, .45), (.7, .7, .6), "spruce", .03, None), ((x + .4, -.6, 1.15), (.9, .9, .9), "leaves", .06, None)]
+    build_boxes("Street_shops", b, jitter=.04)
 
 
 def build_sky():
@@ -414,7 +508,7 @@ def build_sky():
                            (r.randint(5, 12), r.randint(4, 7), r.choice((2, 3, 4))), "cloud", .1, None))
     c = build_boxes("Clouds", clouds)
     c.visible_shadow = False
-    keys(c, "location", 0, [(0, 0, "LINEAR"), (END, 7, "LINEAR")])
+    keys(c, "location", 0, [(0, 0, "LINEAR"), (SHORT, 7, "LINEAR")])
     d = bpy.data.lights.new("Sunlight", "SUN")
     d.energy, d.color, d.angle = 4.2, (1, .91, .76), .02
     ob = bpy.data.objects.new("Sunlight", d)
@@ -868,6 +962,72 @@ def cast_and_animate():
     milo.to(696, 700, turn=0, eyes=1.0, brow=.3, mouth=.2, mouthw=1.7)
     milo.to(712, 716, nod=-14, eyes=1.8, brow=1.7, mouth=1.4, mouthw=1.0)
     milo.to(717, 726, "SINE", nod=0, armL=60, armR=60, outL=-10, outR=-10)
+
+    # ---------------------------------------------------------------- the extra scenes of the TikTok version
+    # 744-852 | "The farmers market is worse. They squeeze you to see if you're ripe."
+    cut(744, milo, girl)
+    X = MARKET
+    place(milo, 744, X - .78, -2.9, .42, 0, turn=36, armL=20, armR=20, eyes=1.3, brow=1.1, mouth=.4, mouthw=1.4)
+    place(girl, 744, X - 2.0, -2.9, .42, 0, turn=30, eyes=1.2, brow=1.0, mouth=.4, mouthw=1.4)
+    milo.to(766, 770, turn=0, eyes=1.7, brow=1.6)
+    for f in (786, 798, 810):
+        milo.to(f, f + 3, sq=.80, eyes=.15, mouth=1.5, mouthw=.7, brow=-.2, armL=50, armR=50, outL=10, outR=10)
+        milo.to(f + 5, f + 9, sq=1, eyes=1.5, mouth=.4, mouthw=1.2, brow=1.0, armL=20, armR=20, outL=5, outR=5)
+    milo.to(828, 832, eyes=.7, brow=-.2, mouth=.15, mouthw=1.8, tilt=-6)                       # not ripe
+    # 852-924 | "Then my doorbell rang. It was a pizza."
+    cut(852, milo)
+    X = PORCH
+    place(milo, 852, X - .75, .45, .05, 0, eyes=.6, brow=.2, mouth=.3, mouthw=1.4)
+    milo.to(864, 874, "SINE", y=-1.35, z=.16)
+    milo.to(872, 876, turn=36, eyes=1.0, brow=.6)
+    milo.to(888, 892, nod=-14, eyes=1.7, brow=1.6, mouth=.9, mouthw=.8, lean=-6)
+    # 924-996 | "I said, 'I didn't order a pizza.' He said, 'I know.'"
+    cut(924, milo)
+    place(milo, 924, X - .85, -2.4, 0, 0, turn=32, eyes=1.0, brow=.5, mouth=.6, mouthw=1.2, armL=70, outL=20, armR=20)
+    wave(milo, 926, 944, "mouth", .2, 1.0, 3)
+    milo.to(946, 950, armL=10, outL=5, mouth=.3)
+    milo.to(968, 972, nod=12, eyes=1.5, brow=1.3)                                             # that is my size
+    milo.to(980, 984, turn=0, nod=0, eyes=1.8, brow=1.7, mouth=.2, mouthw=1.8)
+    # 996-1104 | "Then the ice cream truck came. I was the flavor of the day."
+    cut(996, milo)
+    X = TRUCK
+    place(milo, 996, X - .72, -2.9, .52, 0, turn=20, eyes=1.0, brow=.6, mouth=.8, mouthw=1.8, armL=30, armR=30, outL=16, outR=16)
+    milo.to(1018, 1022, turn=36, eyes=1.4, brow=1.2, mouth=.4, mouthw=1.2)
+    milo.to(1036, 1040, turn=0, nod=-14, eyes=1.6, brow=1.5)
+    milo.to(1042, 1044, "SINE", nod=8, eyes=.2, mouth=.2)
+    milo.to(1056, 1060, nod=0, eyes=.65, brow=-.2, mouth=.15, mouthw=1.8)
+    # 1104-1176 | "I even got employee of the month. I'm the only employee."
+    cut(1104, milo)
+    X = STAFF
+    place(milo, 1104, X - .72, -3.0, 0, 0, armL=150, armR=150, outL=-34, outR=-34, eyes=.7, brow=.9, mouth=1.3, mouthw=1.9)
+    wave(milo, 1106, 1134, "z", 0, .12, 4)
+    milo.to(1142, 1146, armL=10, armR=10, outL=5, outR=5, mouth=.4, mouthw=1.6, turn=-36, z=0)
+    milo.to(1158, 1162, turn=0, eyes=1.0, brow=.3, mouth=.2, mouthw=1.8)
+    # 1176-1272 | "I said, 'Sorry, the kitchen is closed.' He said, 'Then why the apron?'"
+    cut(1176, milo)
+    X = REST
+    place(milo, 1176, X - .72, -3.9, 0, 0, turn=34, armL=60, armR=60, outL=20, outR=20, eyes=1.2, brow=1.0, mouth=.7, mouthw=1.5)
+    wave(milo, 1178, 1210, "outL", -20, 26, 5)
+    wave(milo, 1178, 1210, "outR", -20, 26, 5)
+    milo.to(1214, 1218, armL=10, armR=10, outL=6, outR=6, mouth=.3, mouthw=1.9)
+    milo.to(1240, 1244, turn=0, nod=26, eyes=1.2)                                             # this apron?
+    milo.to(1256, 1260, nod=0, eyes=1.8, brow=1.7, mouth=.2, mouthw=1.8)
+    # 1272-1374 | "So I ran. But he's a vegetable. He does cardio."
+    cut(1272, milo)
+    X = STREET
+    place(milo, 1272, X + .1, -2.7, 0, -52, eyes=1.7, brow=1.6, mouth=1.4, mouthw=1.2, lean=10, armL=40, armR=-40)
+    milo.to(1298, 1322, "SINE", x=X - .80)
+    for i, f in enumerate(range(1272, 1368, 4)):
+        q = 1 if i % 2 else -1
+        milo.to(f, f + 4, "SINE", legL=46 * q, legR=-46 * q, armL=-60 * q, armR=60 * q, z=.10 * (i % 2))
+    milo.to(1316, 1320, turn=52, eyes=1.9, brow=1.8, mouth=1.7)
+    milo.to(1342, 1346, turn=20, eyes=1.7)
+    # 1374-1440 | "He carried me back. Like leftovers."
+    cut(1374, milo)
+    place(milo, 1374, X - .78, -2.42, .08, 0, legL=86, legR=86, armL=30, armR=30, outL=-30, outR=-30, eyes=.6, brow=-.2, mouth=.15, mouthw=1.8)
+    for i, f in enumerate(range(1374, 1434, 6)):
+        milo.to(f, f + 6, "SINE", z=.18 - .10 * (i % 2))
+    milo.to(1410, 1414, tilt=-10)
     for a in everyone:
         a.bake()
     return c
@@ -1043,11 +1203,29 @@ def food_boxes(kind, mood):
             b.append(((.85 * q * math.cos(a), .62 * q * math.sin(a), 1.85 + .50 * (1 - q * q) + r.uniform(0, .1)), (s, s, s), r.choice(("wool2", "wool2", "petal", "cream")), .08, None))
         face(b, -.80, 1.15, mood, 1.0, gap=.36, mouth=-.56)
         return b, 1.05, .9
+    if kind == "pizza":
+        b = [((0, 0, .12 + k * .22), (.34 + k * .205, .34, .24), "cheese", .05, None) for k in range(10)] + [((0, -.02, 2.36), (2.60, .56, .42), "crust", .14, None)]
+        b += [((x, -.17, z), (w, .10, w), "tomato", .05, None) for x, z, w in ((-.86, 2.02, .30), (.88, 1.98, .32), (.02, .66, .34), (0, 2.08, .24))] + [((x, -.17, z - .02), (.07, .16, d), "cheese", .03, None) for x, z, d in ((-.52, .60, .34), (.40, .45, .30))]
+        face(b, -.20, 1.55, mood, .92, gap=.32, mouth=-.50)
+        return b, .92, 1.5
+    if kind == "banana":
+        b = [((.55 * ((k - 5.5) / 5.5) ** 2 - .25, 0, .14 + k * .25), (.96 - .05 * max(0, abs(k - 5.5) - 2) ** 2, .86 - .05 * max(0, abs(k - 5.5) - 2) ** 2, .28), "banana", .09, None) for k in range(12)] + [((.40, 0, 3.10), (.24, .24, .34), "crust", .04, None), ((.30, 0, .02), (.34, .34, .10), "black", .03, None)]
+        b += [((-.12, -.43, 1.0 - k * .28), (.10, .03, .20), "crust", .01, None) for k in range(3)]
+        q = []
+        face(q, -.48, 1.95, mood, .92, gap=.27, mouth=-.52)
+        return b + [((c[0] - .20, c[1], c[2]), d, m, v, u) for c, d, m, v, u in q], .56, 1.25
+    if kind == "icecream":
+        b = [z for k in range(6) for z in puck(.50 + k * .22, .26, .13 + k * .25, "cone", .05)] + puck(1.95, .26, 1.60, "scoop", .10) + puck(1.80, .70, 2.00, "scoop", .14) + puck(1.45, .50, 2.50, "scoop", .14) + puck(1.20, .40, 2.85, "wool2", .12) + puck(.7, .26, 3.12, "wool2", .10) + [((0, 0, 3.36), (.32, .32, .32), "red", .10, None)]
+        b += [((r.uniform(-.6, .6), -.76 + r.uniform(0, .1), r.uniform(2.42, 2.62)), (.05, .10, .14), r.choice(("yellow", "roof_blue", "green")), .01, None) for _ in range(9)]
+        face(b, -.96, 2.10, mood, .92, gap=.33, mouth=-.50)
+        return b, .80, 1.35
     b = puck(1.30, 1.9, .95, "stalk", .10) + [((s * .75, 0, 1.55), (.60, .55, .55), "stalk", .10, None) for s in (-1, 1)] + [((s * .95, 0, 1.95), (.5, .5, .6), "stalk", .10, None) for s in (-1, 1)]
     for x, y, z, w in ((0, 0, 2.75, 1.5), (-.95, 0, 2.45, 1.2), (.95, 0, 2.45, 1.2), (-.5, .1, 3.2, 1.1), (.55, .1, 3.2, 1.1), (0, .1, 3.55, 1.0), (0, .8, 2.6, 1.2), (-1.4, .1, 2.3, .7), (1.4, .1, 2.3, .7)):
         b.append(((x, y, z), (w, w * .95, w * .8), "crown", .12, None))
         b += [((x + r.uniform(-.5, .5) * w, y - .47 * w * r.uniform(.6, 1.05), z + r.uniform(-.36, .42) * w), (.24, .24, .24), r.choice(("crown", "crown2")), .06, None) for _ in range(16)]
     face(b, -.68, 1.30, mood, 1.0, gap=.33, mouth=-.56)
+    if kind == "broccoli_run":                                                  # a headband, because he does cardio
+        b += puck(1.42, .20, 1.98, "red", .04) + puck(1.44, .07, 1.98, "white", .02)
     b += [((.40, -.72, .30), (.44, .05, .16), "petal", .02, None), ((.40, -.73, .30), (.16, .05, .44), "petal", .02, None)]                  # it still hurts
     return b, .75, .95
 
@@ -1126,11 +1304,11 @@ def build_action_props(cast):
     milo, jax, dave, grandma = cast["milo"], cast["jax"], cast["t1"], cast["grandma"]
     TX, TY = REST - .72, -3.1                               # where the plate stands
     # 1: dinner is served
-    at(plate(), TX, TY, .78, 0, (0, 120), (660, END))
+    at(plate(), TX, TY, .78, 0, (0, 120), (660, SHORT))
     cover = lid()
     keyvec(cover, "location", [(0, (TX, TY, 1.35), "QUART"), (6, (TX + .05, TY + .2, 4.2), "LINEAR"), (15, (TX + .2, TY + .4, 9), C), (120, (TX, TY, 9), C), (717, (TX, TY, 6.4), "QUAD"), (728, (TX, TY, .84), "SINE"), (731, (TX, TY, .98), "SINE"), (734, (TX, TY, .84), C)])
     keys(cover, "rotation_euler", 1, [(0, math.radians(-10), "SINE"), (9, math.radians(24), C), (120, 0, C)])
-    show(cover, (0, 16), (717, END))
+    show(cover, (0, 16), (717, SHORT))
     food("burger", 0, 66, [(0, (REST + .62, -1.75, -.25), "BACK"), (8, (REST + .62, -1.95, 0), C)], arms=((0, 60), (8, 150), (30, 60)), armr=((0, 100), (14, 150), (22, 95), (30, 150), (38, 95), (50, 130)), nod=((0, -8), (8, 10), (20, 0), (44, 12)), hold_right=fork())
     for k in range(9):                                      # steam
         o = build_boxes("Smoke", [((0, 0, 0), (.3, .3, .3), "steam", .08, None)])
@@ -1179,7 +1357,7 @@ def build_action_props(cast):
     hold(cup, milo, "Arm.R", (0, -.74, .12), (math.radians(80), 0, 0), 306, 372)
     # 7 + 8 + 9: the new waiter
     apron = build_boxes("Apron", [((0, .28, .15), (.52, .66, .03), "white", .01, None), ((0, -.16, .16), (.56, .34, .03), "white", .01, None), ((0, .06, .18), (.30, .16, .02), "red", .01, None)])
-    hold(apron, milo, "Torso", (0, 0, 0), (0, 0, 0), 372, END)
+    hold(apron, milo, "Torso", (0, 0, 0), (0, 0, 0), 372, SHORT)
     hat = build_boxes("Hat", [((0, .56, 0), (.50, .16, .50), "white", .03, None), ((0, .76, 0), (.62, .28, .60), "wool2", .10, None)])
     hold(hat, milo, "Head", (0, 0, 0), (0, 0, 0), 372, 727)
     pad = build_boxes("Pad", [((0, 0, 0), (.30, .05, .40), "yellow", .01, None), ((0, -.03, .02), (.22, .02, .28), "white", .005, None)])
@@ -1205,12 +1383,88 @@ def build_action_props(cast):
     # 11 + 12: the order
     menu = build_boxes("Menu", [((0, 0, -.10), (.95, .06, 1.15), "red", .02, None), ((0, -.04, -.10), (.80, .03, 1.0), "cream", .01, None)] + [((0, -.06, .28 - k * .16), (.55, .02, .05), "black", .003, None) for k in range(5)])
     food("broccoli", 618, 660, [(618, (REST + .72, -1.9, 0), C)], mood="angry", s=1.02, yaw=((618, 0), (640, 0), (645, -36), (660, -36)), arms=((618, 20),), armr=((618, 60), (640, 60), (646, 25)), nod=((618, 14), (636, 14), (642, 0)), hold_right=menu)
-    food("broccoli", 660, END, [(660, (REST + .62, -1.95, 0), C)], mood="angry", s=1.02, yaw=((660, -30), (690, -30), (696, 0)), arms=((660, 20), (672, 105), (700, 95), (712, 165), (726, 40)), armr=((660, 40), (704, 130)), nod=((660, 0), (672, 12), (694, 0)), hold_right=fork())
+    food("broccoli", 660, SHORT, [(660, (REST + .62, -1.95, 0), C)], mood="angry", s=1.02, yaw=((660, -30), (690, -30), (696, 0)), arms=((660, 20), (672, 105), (700, 95), (712, 165), (726, 40)), armr=((660, 40), (704, 130)), nod=((660, 0), (672, 12), (694, 0)), hold_right=fork())
+
+
+def build_tiktok_props(cast):
+    C, L = "CONSTANT", "LINEAR"
+    milo = cast["milo"]
+    # the farmers market: squeeze, squeeze
+    X = MARKET
+    food("banana", 744, 852, [(744, (X + .84, -2.40, 0), C)], s=1.02, yaw=((744, -12), (820, -12), (828, 6)), arms=((744, 30), (762, 30), (770, 88), (784, 80), (789, 92), (796, 80), (801, 92), (808, 80), (813, 92), (822, 40)), armr=((744, 40), (824, 40), (832, 140), (842, 120)), nod=((744, 0), (766, 10), (820, 10), (828, -6)))
+    food("burger", 744, 852, [(744, (X + 2.7, -.9, 0), L), (852, (X + 2.2, -.9, 0), C)], s=.8, walk=((744, 850),), yaw=-60)
+    # a pizza at the door
+    X = PORCH
+    door = build_boxes("Door", [((.74, 0, 1.33), (1.46, .10, 2.62), "roof_blue", .03, None), ((.74, -.06, 1.9), (1.0, .04, .8), "kidtop", .02, None), ((.74, -.06, .8), (1.0, .04, .8), "kidtop", .02, None), ((1.30, -.10, 1.25), (.12, .12, .12), "gold", .03, None)])
+    door.location = (X - 1.48, -.08, 0)
+    keys(door, "rotation_euler", 2, [(852, 0, C), (858, 0, "BACK"), (866, math.radians(105), C)])
+    show(door, (852, 996))
+    food("pizza", 852, 996, [(852, (X + .86, -1.7, 0), C), (944, (X + .86, -1.7, 0), "SINE"), (956, (X + .86, -2.0, 0), C)], s=.94, yaw=((852, -40), (864, -40), (872, -10), (924, -16), (960, -8)), arms=((852, 130), (858, 95), (864, 130), (870, 20), (886, 110), (892, 150), (898, 110), (906, 30), (930, 20), (962, 62)), armr=((852, 30), (930, 50)), nod=((852, 0), (870, 8), (930, 0), (962, 14)))
+    B, Z = (X + .20, -2.85), .92                                             # the box is already cut to size
+    box = build_boxes("Pizza_box", [((0, 0, 0), (1.20, .16, 1.30), "cardboard", .02, None), ((0, -.09, 0), (1.16, .03, 1.16), "wool2", .01, None), ((0, -.12, .36), (.30, .03, .30), "beard", .01, None), ((0, -.14, .34), (.22, .03, .10), "white", .005, None), ((0, -.12, .02), (.34, .03, .36), "orangeskin", .01, None), ((0, -.12, -.34), (.30, .03, .36), "roof_blue", .01, None)] + [((s * .27, -.12, .04), (.14, .03, .36), "orangeskin", .01, None) for s in (-1, 1)])
+    flap = build_boxes("Pizza_box_lid", [((0, 0, .65), (1.32, .06, 1.32), "cardboard", .02, None), ((0, -.04, .65), (.60, .02, .60), "tomato", .02, None), ((0, -.055, .65), (.30, .02, .30), "cheese", .02, None)])
+    for o, dy, dz in ((box, 0, 0), (flap, -.18, -.65)):
+        keyvec(o, "location", [(924, (B[0] + .75, B[1], -1.6 + dz), C), (944, (B[0] + .75, B[1] + dy, -1.6 + dz), "BACK"), (955, (B[0], B[1] + dy, Z + dz), C)])
+        show(o, 924, 996)
+    keys(flap, "rotation_euler", 0, [(924, 0, C), (962, 0, "QUAD"), (970, math.radians(150), C)])
+    # the ice cream truck
+    X = TRUCK
+    van = [((0, 1.0, 1.75), (5.2, 2.2, 2.6), "white", .08, None), ((0, 1.0, .75), (5.24, 2.24, .55), "scoop", .06, None), ((-3.0, 1.0, 1.25), (1.3, 2.1, 1.7), "white", .10, None), ((-3.3, -.07, 1.6), (.7, .06, .7), "glassd", .02, None), ((.55, -.12, 2.15), (2.5, .08, 1.3), "black", .02, None), ((.55, -.35, 1.45), (2.7, .5, .12), "metal", .02, None)]
+    van += [((-.85 + k * .35, -.55, 3.0), (.35, .95, .10), "scoop" if k % 2 else "white", .02, None) for k in range(9)] + [((x, -.10, .42), (.84, .24, .84), "black", .12, None) for x in (-2.6, 1.7)] + [((x, -.24, .42), (.40, .08, .40), "metal", .05, None) for x in (-2.6, 1.7)]
+    van += [z2 for k in range(4) for z2 in [((0 + c[0], 1.0 + c[1], 3.1 + c[2]), d, m, v, u) for c, d, m, v, u in puck(.5 + k * .28, .26, .13 + k * .25, "cone", .05)]] + [((0, 1.0, 4.35), (1.5, 1.5, .6), "scoop", .16, None), ((0, 1.0, 4.8), (1.0, 1.0, .5), "wool2", .16, None), ((0, 1.0, 5.15), (.3, .3, .3), "red", .08, None)] + portrait(-1.45, -.10, 2.15, 1.05)
+    truck = build_boxes("Truck", van)
+    keyvec(truck, "location", [(996, (X - 5.5, .4, 0), "QUART"), (1012, (X + .3, .4, 0), C)])
+    show(truck, 996, 1104)
+    food("icecream", 996, 1104, [(996, (X - 4.95, .75, .55), "QUART"), (1012, (X + .85, .75, .55), C)], s=.62, legs=False, arms=((996, 40),), armr=((996, 130), (1016, 100), (1026, 150), (1036, 100)))
+    food("icecream", 996, 1104, [(996, (X + 1.0, -1.9, 0), C)], s=1.0, yaw=((996, 20), (1012, 20), (1024, -14)), arms=((996, 30), (1040, 30), (1050, 80), (1064, 60)), armr=((996, 40), (1008, 140), (1016, 110), (1024, 140), (1034, 40), (1078, 130)), nod=((996, 0), (1046, 0), (1054, 10)))
+    food("icecream", 996, 1104, [(996 + j * 8, (X + 2.6, -1.0, .16 * (j % 2)), "SINE") for j in range(13)], s=.82, arms=((996, 60),))
+    cone = build_boxes("Cone", [z for k in range(5) for z in puck(.52 + k * .19, .24, .12 + k * .225, "cone", .05)] + puck(1.42, .22, 1.16, "wool2", .10) + puck(1.18, .20, 1.32, "scoop", .10))
+    at(cone, X - .72, -2.9, 0, 0, (996, 1104))
+    cherry = build_boxes("Cherry", [((0, .62, 0), (.66, .22, .66), "wool2", .10, None), ((0, .80, 0), (.42, .20, .42), "wool2", .08, None), ((0, .98, 0), (.22, .22, .22), "red", .07, None)])
+    hold(cherry, milo, "Head", (0, 0, 0), (0, 0, 0), 1042, 1104)
+    r = random.Random(12)
+    for k in range(40):
+        o = build_boxes("Drop", [((0, 0, 0), (.06, .06, .18), r.choice(("yellow", "roof_blue", "green", "red", "petal")), .01, None)])
+        f, a, q = 1044 + r.randint(0, 34), r.uniform(0, 6.28), r.uniform(.5, .95)
+        x, y = X - .72 + q * math.cos(a), -2.9 + q * math.sin(a)
+        keyvec(o, "location", [(f, (x, y, 5.2), "QUAD"), (f + 11, (x, y, 1.28 if q < .6 else .04), C)])
+        keys(o, "rotation_euler", 0, [(f, r.uniform(-7, 7), L), (f + 11, math.pi / 2, C)])
+        keys(o, "rotation_euler", 2, [(f, 0, L), (f + 11, r.uniform(0, 3), C)])
+        show(o, f, 1104)
+    # employee of the month
+    X = STAFF
+    dress = [((0, .28, .15), (.52, .66, .03), "white", .01, None), ((0, -.16, .16), (.56, .34, .03), "white", .01, None), ((0, .06, .18), (.30, .16, .02), "red", .01, None)]
+    hold(build_boxes("Apron", dress), milo, "Torso", (0, 0, 0), (0, 0, 0), 1104, 1440)
+    chef = [((0, .56, 0), (.50, .16, .50), "white", .03, None), ((0, .76, 0), (.62, .28, .60), "wool2", .10, None)]
+    hold(build_boxes("Hat", chef), milo, "Head", (0, 0, 0), (0, 0, 0), 1104, 1440)
+    hold(build_boxes("Medal", [((0, .42, .19), (.10, .20, .03), "red", .01, None), ((0, .28, .21), (.22, .22, .04), "gold", .05, None)]), milo, "Torso", (0, 0, 0), (0, 0, 0), 1104, 1176)
+    food("burger", 1104, 1176, [(1104, (X + .95, -1.9, 0), C)], s=.80, yaw=-12, arms=[(1104 + j * 5, (40, 95)[j % 2]) for j in range(8)] + [(1146, 20)], armr=[(1104 + j * 5, (40, 95)[j % 2]) for j in range(8)] + [(1146, 20)], nod=((1104, 0), (1144, 0), (1150, 8)))
+    for k in range(34):
+        o = build_boxes("Drop", [((0, 0, 0), (.13, .02, .13), r.choice(("yellow", "roof_blue", "green", "red", "petal")), .005, None)])
+        f, x, y = 1098 + r.randint(0, 30), X + r.uniform(-2, 2), r.uniform(-3.4, -.6)
+        keyvec(o, "location", [(f, (x, y, 4.8), L), (f + 46, (x + r.uniform(-.4, .4), y, .03), C)])
+        for q in (0, 1):
+            keys(o, "rotation_euler", q, [(f, 0, L), (f + 46, math.pi * r.randint(2, 5), C)])
+        show(o, 1104, 1176)
+    # the kitchen is closed
+    X = REST
+    food("broccoli", 1176, 1272, [(1176, (X + .72, -1.9, 0), C)], mood="angry", s=1.02, yaw=((1176, -20), (1226, -20), (1262, -30)), arms=((1176, 20), (1226, 20), (1232, 78), (1240, 66), (1246, 78)), nod=((1176, 0), (1228, 0), (1234, 10)))
+    # he does cardio
+    X = STREET
+    shops = bpy.data.objects["Street_shops"]
+    keyvec(shops, "location", [(1272, (X - 12, 0, 0), L), (1374, (X + 13, 0, 0), C), (1375, (X + 8, 0, 0), L), (1440, (X + 3, 0, 0), C)])
+    food("broccoli_run", 1272, 1374, [(1272, (X + 4.6, -2.0, 0), C), (1298, (X + 4.6, -2.0, 0), "SINE"), (1322, (X + .85, -2.0, 0), C)], mood="angry", s=1.0, walk=((1272, 1374),), yaw=-28, arms=[(1272 + j * 5, (25, 75)[j % 2]) for j in range(21)], armr=[(1272 + j * 5, (75, 25)[j % 2]) for j in range(21)])
+    # leftovers
+    food("broccoli_run", 1374, 1440, [(1374, (X + .80, -2.0, 0), C)], mood="angry", s=1.0, walk=((1374, 1440),), yaw=8, arms=((1374, 80),), armr=((1374, 20),))
+    togo = build_boxes("Takeout", [((0, y, .42), (1.10, .05, .84), "white", .02, None) for y in (-.80, .52)] + [((s * .53, -.14, .42), (.05, 1.32, .84), "white", .02, None) for s in (-1, 1)] + [((0, -.14, .03), (1.1, 1.3, .06), "white", .02, None), ((0, -.84, .42), (.46, .03, .40), "red", .03, None), ((0, -.86, .42), (.22, .02, .18), "white", .02, None)]
+                       + [((s * .60, .1, 1.15), (.05, .05, 1.5), "metal", .01, None) for s in (-1, 1)] + [((0, .1, 1.90), (1.25, .06, .06), "metal", .01, None)])
+    keyvec(togo, "location", [(f, (X - .78, -2.5, .62 + .10 * (i % 2)), "SINE") for i, f in enumerate(range(1374, 1441, 6))])
+    show(togo, 1374, 1440)
 
 
 def build_particles():
     r = random.Random(11)
-    zones = [((X - 5, X + 5, -4, 0, .4, 5), 14) for X in (REST, SUSHI, CINEMA, DINING, DRIVE, CAFE)]
+    zones = [((X - 5, X + 5, -4, 0, .4, 5), 14) for X in (REST, SUSHI, CINEMA, DINING, DRIVE, CAFE, MARKET, PORCH, TRUCK, STAFF, STREET)]
     mesh = None
     for (x0, x1, y0, y1, z0, z1), n in zones:
         for _ in range(n):
@@ -1225,7 +1479,7 @@ def build_particles():
             while any((p - Vector(c)).length < 3.6 for s in SHOTS for c in s["cam"]):       # never right in the lens
                 p = Vector((r.uniform(x0, x1), r.uniform(y0, y1), r.uniform(z0, z1)))
             for a in range(3):
-                fc = keys(ob, "location", a, [(0, p[a], "LINEAR"), (END, p[a] + r.uniform(-1.5, 1.5) * (.3 if a == 2 else 1), "LINEAR")])
+                fc = keys(ob, "location", a, [(0, p[a], "LINEAR"), (SHORT, p[a] + r.uniform(-1.5, 1.5) * (.3 if a == 2 else 1), "LINEAR")])
                 m = fc.modifiers.new("NOISE")
                 m.scale, m.strength, m.phase = r.uniform(26, 48), .7, r.random() * 100
 
@@ -1252,6 +1506,15 @@ SHOTS = [
     dict(f=582, cam=((REST, -7.4, 1.5), (REST, -5.9, 1.5)), at=((REST + .1, -2, 2.1), (REST + .1, -2, 1.9)), lens=28, fs=9, focus=(REST, -2.8, 1.6), who=(), fill=1.0),
     S(618, REST, -8.6, 1.9, .3, -2.6, 1.9, fs=10),
     S(660, REST, -8.3, 2.0, .2, -2.4, 1.9, fs=10, who=("milo@660-712",), shake=((727, 736, .10),), fill=1.2),
+    # the extra scenes of the TikTok version
+    S(744, MARKET, -8.2, 1.9, .5, -2.4, 1.85, fs=10),
+    S(852, PORCH, -7.4, 1.9, .3, -1.4, 1.75, fs=9, who=("milo@880-924",)),
+    S(924, PORCH, -7.6, 1.9, .6, -2.0, 1.75, fs=9),
+    S(996, TRUCK, -8.8, 1.9, .4, -2.4, 2.0, fs=10),
+    S(1104, STAFF, -8.0, 1.9, .5, -2.0, 2.10, fs=10),
+    S(1176, REST, -8.0, 1.8, .6, -2.4, 1.85, fs=10),
+    S(1272, STREET, -8.4, 1.8, .4, -2.4, 1.85, fs=10, shake=((1300, 1374, .07),)),
+    S(1374, STREET, -8.0, 1.9, .3, -2.4, 1.85, fs=10),
 ]
 
 
@@ -1407,13 +1670,13 @@ def encode(args, out, frames):
     sc.render.resolution_x = int(1080 * args.scale / 100) // 2 * 2
     sc.render.resolution_y = int(1920 * args.scale / 100) // 2 * 2
     sc.render.resolution_percentage = 100
-    sc.render.fps, sc.frame_start, sc.frame_end = FPS, args.start, args.end
+    sc.render.fps, sc.frame_start, sc.frame_end = FPS, 0, len(frames) - 1
     sc.view_settings.view_transform = "Standard"                # AgX is already in the PNGs
     seq = sc.sequence_editor_create().sequences
-    strip = seq.new_image("frames", str(frames[0]), 1, args.start, fit_method="FIT")
+    strip = seq.new_image("frames", str(frames[0]), 1, 0, fit_method="FIT")
     for f in frames[1:]:
         strip.elements.append(f.name)
-    mp4 = out / "in_this_town_food_orders_you.mp4"
+    mp4 = out / f"in_this_town_food_orders_you_{args.version}.mp4"
     mp4_settings(sc, mp4)
     if args.vo:
         seq.new_sound("vo", str(Path(args.vo).resolve()), 2, 0)
@@ -1444,6 +1707,7 @@ def main():
     build_sets()
     cast = cast_and_animate()
     build_action_props(cast)
+    build_tiktok_props(cast)
     build_particles()
     build_cameras(cast)
     setup_render(args, out)
@@ -1480,7 +1744,11 @@ def main():
     if missing:
         print(f"{len(missing)} frames are not finished yet (first: {missing[0]}). Run the same command again.")
         return
-    encode(args, out, frames)
+    if args.part:
+        print("Part rendered. Run without --start and --end to make the MP4.")
+        return
+    order = ((0, SHORT),) if args.version == "shorts" else TIKTOK
+    encode(args, out, [folder / f"f_{f:04d}.png" for a, b in order for f in range(a, b)])
 
 
 if __name__ == "__main__":
