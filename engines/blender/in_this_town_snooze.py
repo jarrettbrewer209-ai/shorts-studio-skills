@@ -1,19 +1,44 @@
-"""In This Town: "Your alarm comes to get you" (32.5 s, 1080x1920, 24 fps, Blender 4.2 LTS, Cycles, six places in one city).
+"""In This Town: "Your alarm comes to get you" (1080x1920, 24 fps, Blender 4.2 LTS, Cycles, twelve places in one city).
 
-One file, no assets: every texture, block, character and light is generated here.
+One script, two videos: 32.5 s for YouTube Shorts and 60 s for TikTok (the same story with eight more scenes).
+No assets: every texture, block, character and light is generated here.
 
 RENDER TO MP4 (needs only Blender)
-    blender -b -P in_this_town_snooze.py -- --out renders
+    blender -b -P in_this_town_snooze.py -- --version tiktok --out renders
+    blender -b -P in_this_town_snooze.py -- --version shorts --out renders
   Frames go to <out>/frames_<scale> as PNG first and are then encoded to MP4, so a stopped render continues where it
-  left off when you run the same command again.
+  left off when you run the same command again. Both versions share the frames: the second one is almost free.
 OTHER USES
-    ... -- --preview 40 500              still frames only
+    ... -- --preview 40 500              still frames only (numbers of the timeline in Blender, see TIKTOK below)
     ... -- --scale 25 --samples 12       fast, rough version of the whole film
     ... -- --vo voice.wav                put your recorded voiceover in the MP4
     ... -- --check                       framing check only (Shorts safe zone + nothing blocking a face)
   In the Blender window: Scripting tab > open this file > Run Script, then Render > Render Animation.
 
-VOICEOVER (fast, like telling a friend; no music, no captions)
+VOICEOVER, TIKTOK (lines with * are only in this version; no music, no captions)
+    00.00-02.60  In this town, if you hit snooze, your alarm comes to get you.
+    02.80-04.80  I hit it once. It followed me to work.
+    05.05-07.10  Dave hit it twice. His brought a friend.
+    07.30-09.80  Grandma never hits snooze. Her alarm is scared of HER.
+    10.05-12.60  Jax hit it nine times. Jax lives on a boat now.
+    12.80-15.80  * I tried airplane mode. It got on the plane.
+    16.05-19.80  * I went on a date. It told her I wake up at noon.
+    20.05-23.20  * I hid in the library. Not my best idea.
+    23.55-26.50  * I climbed a mountain. It was already up there.
+    26.80-29.30  So I got smart. I took the batteries out.
+    29.55-31.30  Best sleep of my life.
+    31.55-33.80  But then... the sun didn't come up.
+    34.05-37.50  * It was dark for three days. The rooster quit his job.
+    37.80-40.80  * At noon, I saw a vampire jogging.
+    41.05-43.80  * Dave tried to be the sun. He had a flashlight.
+    44.05-46.60  Turns out, the alarms were never for us. They were for HIM.
+    46.80-48.80  So the whole town yelled: "WAKE UP!"
+    49.05-51.30  And the sun goes, "...Five more minutes."
+    51.55-53.30  The sun. Hit. Snooze.
+    53.55-56.80  * So every alarm in town started walking.
+    57.05-59.80  And you know what happens when you hit snooze.
+
+VOICEOVER, SHORTS
     00.00-02.60  In this town, if you hit snooze, your alarm comes to get you.
     02.80-04.80  I hit it once. It followed me to work.
     05.05-07.10  Dave hit it twice. His brought a friend.
@@ -36,7 +61,8 @@ import sys
 import zlib
 from pathlib import Path
 
-FPS, END = 24, 780                      # frames 0..779 = 32.5 s
+FPS, SHORT, END = 24, 780, 1440         # frames 0..779 are the Shorts version (32.5 s), 780..1439 are the extra TikTok scenes
+TIKTOK = ((0, 306), (780, 1116), (306, 480), (1116, 1356), (480, 708), (1356, 1440), (708, 780))     # 60 s
 PX = 1.8 / 32                           # one character pixel (a character is 32 px = 1.8 m)
 SAFE = (0.04, 0.84, 0.08, 0.75)         # Shorts safe zone: left, right, top, bottom (fractions, from the top left)
 
@@ -52,14 +78,19 @@ def parse_args():
     p.add_argument("--samples", type=int, default=96, help="Cycles samples per pixel (default 96)")
     p.add_argument("--scale", type=int, default=100, help="resolution in percent of 1080x1920 (default 100)")
     p.add_argument("--preview", type=int, nargs="+", metavar="FRAME", help="render only these stills")
-    p.add_argument("--start", type=int, default=0, help="first frame")
-    p.add_argument("--end", type=int, default=END - 1, help="last frame")
+    p.add_argument("--version", choices=("tiktok", "shorts"), default="tiktok", help="60 s for TikTok or 31 s for YouTube Shorts (default tiktok)")
+    p.add_argument("--start", type=int, help="render only from this frame on, without making the MP4")
+    p.add_argument("--end", type=int, help="render only up to this frame, without making the MP4")
     p.add_argument("--vo", help="voiceover audio file to put in the MP4")
     p.add_argument("--cpu", action="store_true", help="do not use the GPU")
     p.add_argument("--check", action="store_true", help="only check framing, render nothing")
     p.add_argument("--share", action="store_true", help="several Blender processes render into the same folder at once")
     p.add_argument("--save-blend", action="store_true", help="also save the scene as a .blend file")
-    return p.parse_args(argv)
+    args = p.parse_args(argv)
+    args.part = args.start is not None or args.end is not None
+    args.start = args.start or 0
+    args.end = (SHORT if args.version == "shorts" else END) - 1 if args.end is None else args.end
+    return args
 
 
 # ------------------------------------------------------------------------------------------------ textures (16 px)
@@ -314,6 +345,7 @@ def tower(b, x0, y0, w, d, h, wall, win="glass", floor=3, seed=0):
 # ------------------------------------------------------------------------------------------ the city, place by place
 # every place is its own little stage, far away from the others: the number is where its middle is on the x axis
 BED, OFFICE, GYM, KITCHEN, HARBOR, NIGHT = 200, 280, 360, 440, 800, 2400
+LIBRARY, PLANE, DATE, MOUNTAIN, STREET, ROAD = 120, 520, 600, 1200, 2490, 2310                # only in the TikTok version
 
 
 def room(p, X, wall, floor, up="brickred", w=13.0, h=3.4):
@@ -386,6 +418,70 @@ def build_sets():
     p += [((X + s * 1.9, 3.3, 1.3), (.3, .3, .5), "lantern", .03, None) for s in (-1, 1)]
     build_boxes("Sets_props", p, jitter=.04)
     build_skyline()
+    build_tiktok_sets()
+
+
+def build_tiktok_sets():
+    p = []
+    r = random.Random(21)
+    # --- the plane
+    X = PLANE
+    p += [((X, .15, 1.7), (14, .3, 3.4), "white", .01, None), ((X, -5, -.1), (14, 10.6, .2), "navy", .01, None), ((X, -.5, 3.15), (14, 1.4, .9), "cream", .10, None), ((X, .15, 5.5), (14, .3, 5), "white", .01, None), ((X, -1.0, 3.66), (14, .3, .10), "lantern", .02, None), ((X, -.02, .35), (14, .08, .7), "roof_blue", .02, None)]
+    p += [((X + k * 1.45, -.04, 1.95), (.74, .10, .98), "metal", .12, None) for k in range(-4, 5)] + [((X + k * 1.45, -.08, 1.95), (.54, .08, .78), "kidtop", .10, None) for k in range(-4, 5)] + [((X + k * 1.45 + .1, -.13, 1.78), (.30, .03, .14), "white", .03, None) for k in range(-4, 5)]
+    p += [((X + k * 1.45 - .7, -1.22, 3.15), (.05, .05, .7), "metal", .01, None) for k in range(-4, 5)]
+    for k in range(-2, 3):
+        x, w = X - .75 + k * 1.62, 1.34
+        p += [((x, -2.2, .62), (w, 1.0, .36), "roof_blue", .06, None), ((x, -1.66, 1.35), (w, .28, 1.5), "roof_blue", .10, None), ((x, -1.80, 2.0), (w * .7, .10, .34), "white", .05, None), ((x, -2.2, .22), (w * .7, .6, .44), "metal", .03, None)] + [((x + q * w / 2, -2.2, .95), (.14, .95, .12), "metalb", .03, None) for q in (-1, 1)]
+    # --- the date
+    X = DATE
+    room(p, X, "rose", "spruce", up="creamstone")
+    p += [((X + x, -.04, 2.2), (1.5, .08, 1.7), "gold", .02, None) for x in (-2.2, 2.2)] + [((X + x, -.09, 2.2), (1.3, .05, 1.5), "navy", .01, None) for x in (-2.2, 2.2)] + [((X + x + r.uniform(-.55, .55), -.12, 2.2 + r.uniform(-.6, .6)), (.06, .03, .06), "star", .005, None) for x in (-2.2, 2.2) for _ in range(7)]
+    p += [((X + q * .23, -.05, 2.75 + (.10 if abs(q) == 1 else 0)), (.24, .08, .34), "red", .02, None) for q in (-1, 0, 1)] + [((X, -.05, 2.50), (.34, .08, .22), "red", .02, None)] + [((X + x, -.3, 3.0), (.3, .3, .4), "lantern", .05, None) for x in (-1.1, 1.1)]
+    p += [((X, -2.9, .40), (.24, .24, .8), "spruce", .02, None), ((X, -2.9, .82), (2.5, 1.15, .10), "white", .03, None), ((X, -2.9, .70), (2.54, 1.19, .24), "white", .03, None), ((X, -3.1, .96), (.12, .12, .20), "gold", .02, None), ((X, -3.1, 1.12), (.08, .08, .14), "white", .01, None), ((X, -3.1, 1.24), (.07, .07, .11), "lantern", .02, None)]
+    p += [((X + s * .82, -3.0, .89), (.5, .45, .04), "wool2", .01, None) for s in (-1, 1)] + [((X + s * .82, -3.0, .95), (.26, .22, .10), "bread", .04, None) for s in (-1, 1)] + [((X + s * 1.32, -2.35, .45), (.7, .7, .12), "red", .03, None) for s in (-1, 1)]
+    # --- the library
+    X = LIBRARY
+    p += [((X, .15, 4), (14, .3, 8), "spruce", .01, None), ((X, -5, -.1), (14, 10.6, .2), "oak", .01, None), ((X, -2.9, .012), (5.2, 3.4, .03), "roof_green", .01, None)]
+    for lv in range(7):
+        p += [((X, -.25, .30 + lv * .92), (13.6, .62, .09), "oak", .02, None)]
+        x = X - 6.4
+        while x < X + 6.4:
+            w, h = r.uniform(.12, .26), r.uniform(.46, .74)
+            if r.random() < .93:
+                p.append(((x + w / 2, -.28, .35 + lv * .92 + h / 2), (w * .92, .44, h), r.choice(("red", "roof_blue", "green", "yellow", "lilac", "petal", "cream", "bluestone", "gold")), .015, None))
+            x += w
+    p += [((X + x, -.3, 3.2), (.14, .7, 6.4), "oak", .02, None) for x in (-6, -3.6, -1.2, 1.2, 3.6, 6)] + [((X - .45, -3.3, .72), (1.7, .8, .10), "spruce", .02, None)] + [((X - .45 + s * .72, -3.3, .35), (.12, .6, .7), "spruce", .02, None) for s in (-1, 1)]
+    # --- the very top of a mountain
+    X = MOUNTAIN
+    p += [((X, 60, -9), (400, 240, 1), "cloud", .01, None)]
+    for x, y, w, h in ((-20, 46, 26, 22), (16, 40, 22, 19), (38, 60, 34, 32), (-44, 66, 36, 30), (0, 78, 30, 27)):
+        n = 11
+        p += [((X + x + r.uniform(-.4, .4), y, -10 + h * (k + .5) / n), (w * (1 - k / n), w * (1 - k / n), h / n * 1.02), "white" if k > 6 else "stone", .10, None) for k in range(n)]
+    for k in range(9):
+        w = 5.2 + k * 1.1
+        p.append(((X + .3 + r.uniform(-.2, .2), -1.6 + r.uniform(-.2, .2), -.45 - k * .9), (w, w * .8, .92), "wool2" if k < 1 else "stone", .10, None))
+        p += [((X + .3 + r.uniform(-.5, .5) * w, -1.6 - w * .4 + r.uniform(-.1, .1), -.10 - k * .9 + r.uniform(-.07, .07)), (r.uniform(.5, 1.2), r.uniform(.4, .6), .3), "wool2", .10, None) for _ in range(4)]
+    p += [((X + 1.75, -1.0, 2.1), (.08, .08, 4.4), "metal", .01, None)]
+    # --- a street that should be bright by now
+    for X in (STREET, ROAD):
+        p += [((X, 62, 40), (80, 1, 260), "night", .01, None), ((X, 20, -.1), (80, 80, .2), "asphalt", .01, None)] + [((X + r.uniform(-38, 38), 61, r.uniform(2, 80)), (q, .05, q), "star", .005, None) for q in [r.uniform(.14, .42) for _ in range(150)]]
+    X = STREET
+    p += [((X, .6, .08), (60, 4.2, .16), "concrete", .02, None)]
+    for k in range(-4, 5):
+        x, m, d = X + k * 4.6, ("brickred", "bluestone", "creamstone")[k % 3], ("roof_green", "red", "roof_blue", "yellow")[k % 4]
+        p += [((x, 3.6, 3.6), (4.5, 3, 7.2), m, .03, None), ((x + 1.3, 2.06, 1.2), (1.05, .1, 2.2), d, .03, None), ((x + 1.3, 1.7, 2.6), (1.5, .8, .12), d, .03, None)] + [((x + q, 2.06, z), (1.1, .1, 1.3), "lantern" if (k * 3 + int(q * 2) + int(z)) % 4 == 0 else "glassd", .02, None) for q, z in ((-1.0, 1.6), (-1.2, 4.2), (1.2, 4.2), (-1.2, 6.2), (1.2, 6.2))]
+    p += [((X - 2.05, -.9, 1.6), (.12, .12, 3.2), "black", .02, None), ((X - 2.05, -.9, 3.35), (.40, .40, .50), "lantern", .05, None)]
+    p += [((X + .1, 1.4, 1.7), (.16, .16, 3.4), "black", .02, None)] + [((X + .1 + c[0], 1.3 + c[1], 3.7 + c[2]), d, m, v, u) for c, d, m, v, u in disc(.62, .1, 0, .3, "black") + disc(.52, .1, -.14, .08, "white", bev=.004)] + [((X + .1, 1.08, 3.88), (.07, .04, .36), "black", .005, None), ((X + .1, 1.06, 3.82), (.10, .04, .24), "red", .005, None)]                          # twelve o'clock
+    X = ROAD
+    for s in (-1, 1):
+        p += [((X + s * 5.4, 20, .08), (3, 80, .16), "concrete", .02, None)]
+        for k in range(7):
+            m = ("brickred", "bluestone", "creamstone", "stone")[(k + (s > 0)) % 4]
+            h, y = 7 + (k * 5 + (s > 0) * 3) % 7, k * 6.2
+            p += [((X + s * 8.6, y, h / 2), (4.4, 6, h), m, .03, None)] + [((X + s * 6.36, y + q, z), (.1, 1.3, 1.4), "lantern" if (k + int(z) + (q > 0)) % 3 == 0 else "glassd", .02, None) for q in (-1.5, 1.5) for z in (1.8, 4.4, 6.6) if z < h - .8]
+            p += [((X + s * 4.3, y + 2, 1.7), (.12, .12, 3.4), "black", .02, None), ((X + s * 4.3, y + 2, 3.5), (.4, .4, .5), "lantern", .05, None)]
+    p += [((X, -6 + k * 3.4, .012), (.2, 1.6, .02), "white", .005, None) for k in range(15)]
+    build_boxes("Sets_tiktok", p, jitter=.04)
 
 
 def build_sky():
@@ -414,7 +510,7 @@ def build_sky():
                            (r.randint(5, 12), r.randint(4, 7), r.choice((2, 3, 4))), "cloud", .1, None))
     c = build_boxes("Clouds", clouds)
     c.visible_shadow = False
-    keys(c, "location", 0, [(0, 0, "LINEAR"), (END, 7, "LINEAR")])
+    keys(c, "location", 0, [(0, 0, "LINEAR"), (SHORT, 7, "LINEAR")])
     d = bpy.data.lights.new("Sunlight", "SUN")
     d.energy, d.color, d.angle = 4.2, (1, .91, .76), .02
     ob = bpy.data.objects.new("Sunlight", d)
@@ -756,7 +852,9 @@ def cast_and_animate():
          (("milo", MILO, 1), ("jax", JAX, 1), ("baker", BAKER, 1.02), ("grandma", GRANDMA, .84))}
     look = dict(MILO, top="4f86c2", trim="4f86c2", hair="a5672f", brow="a5672f", hood=0, pocket=0, beard=0, frames=None, quiff=1, legs="6b5a48", shoe="2a2622")
     c["t1"] = Actor("Minecraft_Rig_Dave", look, (0, 25, -60), 0, .99)
-    milo, jax, baker, grandma, dave = c.values()
+    c["girl"] = Actor("Minecraft_Rig_Girl", GIRL, (0, 25, -60), 0, .95)
+    c["vampire"] = Actor("Minecraft_Rig_Vampire", dict(MILO, skin="cfd6de", top="22242c", trim="a8252f", hair="14161c", brow="14161c", hood=0, pocket=0, beard=0, frames=None, legs="2a2d36", shoe="ffffff"), (0, 25, -60), 0, 1)
+    milo, jax, baker, grandma, dave, girl, vampire = c.values()
     everyone = list(c.values())
     rest = dict(turn=0, nod=0, tilt=0, armL=0, armR=0, outL=5, outR=5, mouth=.35, mouthw=1, eyes=1, brow=.2, look=0, lean=0,
                 side=0, legL=0, legR=0, sq=1, z=0, angry=0, twist=0, head=1, pitch=0, roll=0, big=1)
@@ -875,6 +973,69 @@ def cast_and_animate():
         place(a, 708, NIGHT + x * 1.7, -3.6 + .5 * (i % 3), 0, 180 - x * 10, nod=-10)
         a.to(730 + i, 735 + i, "BACK", armL=150, armR=150, outL=-34, outR=-34, lean=-10)
         a.shake(738 + i, 776, "side", 4)
+    # ---------------------------------------------------------------- the extra scenes of the TikTok version
+    # 780-858 | "I tried airplane mode. It got on the plane."
+    cut(780, milo)
+    X = PLANE
+    place(milo, 780, X - .75, -2.5, .22, 0, legL=86, legR=86, armL=30, armR=30, outL=-16, outR=-16, eyes=.15, brow=.6, mouth=.3, mouthw=2.0, lean=-6)
+    milo.to(800, 804, turn=44, eyes=1.5, brow=1.4, mouth=.7, mouthw=.9, lean=0)
+    milo.to(824, 828, turn=0, eyes=1.9, brow=1.8, mouth=.2, mouthw=1.9)
+    milo.to(838, 850, "SINE", z=.02, nod=6)                                      # lower
+    # 858-954 | "I went on a date. It told her I wake up at noon."
+    cut(858, milo, girl)
+    X = DATE
+    place(milo, 858, X - 1.10, -2.45, -.14, 16, legL=86, legR=86, armL=50, armR=60, outL=-20, outR=-20, turn=26, eyes=.8, brow=.7, mouth=.5, mouthw=2.0)
+    place(girl, 858, X + 1.10, -2.45, -.10, -16, legL=86, legR=86, armL=50, armR=50, outL=-20, outR=-20, turn=-26, eyes=.8, brow=.6, mouth=.5, mouthw=2.0)
+    milo.to(878, 883, "BACK", eyes=1.8, brow=1.7, mouth=1.2, mouthw=.9, armL=140, armR=140, outL=-38, outR=-38)
+    girl.to(880, 885, "BACK", eyes=1.4, brow=1.2, mouth=.5, mouthw=.9, turn=10)
+    girl.to(916, 920, turn=-40, eyes=.6, brow=-.2, angry=14, mouth=.5, mouthw=1.4)                    # noon?!
+    milo.to(924, 928, turn=0, eyes=1.0, brow=.3, mouth=.2, mouthw=1.9, armL=30, armR=30, outL=0, outR=0)
+    # 954-1038 | "I hid in the library. Not my best idea."
+    cut(954, milo, girl)
+    X = LIBRARY
+    place(milo, 954, X - .45, -2.75, 0, 0, armL=70, armR=70, outL=-12, outR=-12, nod=10, eyes=.8, brow=.4, mouth=.2, mouthw=1.5)
+    place(girl, 954, X - 1.35, -1.5, 0, 10, turn=0, eyes=.8, brow=.2, mouth=.2, mouthw=1.4)
+    milo.to(975, 979, turn=46, nod=0, eyes=1.9, brow=1.8, mouth=1.2, mouthw=.9, armL=20, armR=20)
+    girl.to(980, 984, turn=30, eyes=.6, brow=-.3, angry=18, mouth=.5, mouthw=.5, armR=140, outR=-34)          # shhh
+    milo.to(990, 994, "BACK", armL=150, armR=150, outL=-26, outR=-26, mouth=.7, mouthw=1.8, eyes=.3)
+    milo.to(1014, 1018, turn=0, eyes=1.0, brow=.2, mouth=.2, mouthw=1.8, armL=20, armR=20, outL=5, outR=5)
+    # 1038-1116 | "I climbed a mountain. It was already up there."
+    cut(1038, milo)
+    X = MOUNTAIN
+    place(milo, 1038, X - .80, -3.3, -1.25, 0, armL=150, armR=120, outL=-10, outR=-10, eyes=1.2, brow=.8, mouth=1.2, mouthw=1.0)
+    for i, f in enumerate((1039, 1046, 1053)):
+        milo.to(f, f + 6, "SINE", z=-1.25 + (i + 1) * .42, armL=(110, 160)[i % 2], armR=(160, 110)[i % 2])
+    milo.to(1060, 1066, "BACK", armL=150, armR=150, outL=-36, outR=-36, mouth=1.4, mouthw=1.7, eyes=.8, brow=1.0)      # i made it
+    milo.to(1078, 1082, turn=44, eyes=1.7, brow=1.6, mouth=.7, mouthw=.8)
+    milo.to(1094, 1098, turn=0, armL=5, armR=5, outL=5, outR=5, eyes=.65, brow=-.2, mouth=.15, mouthw=1.8, lean=6)
+    # 1116-1206 | "It was dark for three days. The rooster quit his job."
+    cut(1116, milo)
+    X = STREET
+    place(milo, 1116, X - .72, -2.7, 0, 0, armR=84, outR=-26, nod=14, turn=-6, eyes=.9, brow=.5, mouth=.3, mouthw=1.2)
+    milo.to(1134, 1138, turn=42, nod=0, eyes=1.5, brow=1.4, mouth=.7, mouthw=.9)
+    milo.to(1174, 1178, armL=60, outL=40, mouth=1.0)
+    milo.to(1188, 1192, turn=0, eyes=1.1, brow=.6, mouth=.2, mouthw=1.7, armL=5, outL=5)
+    # 1206-1284 | "At noon, I saw a vampire jogging."
+    cut(1206, milo, vampire)
+    place(milo, 1206, X - .80, -3.0, 0, 0, turn=30, eyes=1.1, brow=.5, mouth=.3, mouthw=1.4)
+    place(vampire, 1206, X + 3.2, -2.5, 0, -60, eyes=.8, brow=.6, mouth=.8, mouthw=1.9)
+    for i, f in enumerate(range(1206, 1282, 4)):
+        q = 1 if i % 2 else -1
+        hello = 1234 <= f < 1262
+        vampire.to(f, f + 4, "SINE" if f > 1226 else "LINEAR", x=X + max(.72, 3.2 - (i + 1) * .496), yaw=-60 if f < 1226 else -14, legL=46 * q, legR=-46 * q, z=.09 * (i % 2),
+                   armL=30 - 50 * q, armR=150 if hello else 30 + 50 * q, outR=(-8, -40)[i % 2] if hello else 5)
+    milo.to(1222, 1226, eyes=1.7, brow=1.6, mouth=.8, mouthw=.8)
+    milo.to(1254, 1258, turn=0, eyes=1.8, brow=1.7, mouth=.2, mouthw=1.8)
+    # 1284-1356 | "Dave tried to be the sun. He had a flashlight."
+    cut(1284, milo, dave)
+    place(milo, 1284, X - .75, -2.45, .16, 0, legL=88, legR=88, lean=-12, armL=30, armR=30, outL=20, outR=20, eyes=.7, brow=.6, mouth=.5, mouthw=2.1)
+    place(dave, 1284, X + .80, -2.1, 1.93, 0, armR=84, outR=0, armL=150, outL=-34, turn=-20, eyes=1.0, brow=.9, mouth=1.2, mouthw=1.8)
+    wave(dave, 1286, 1326, "outR", 4, 34, 8)
+    dave.to(1334, 1338, armL=20, outL=5, mouth=.4, mouthw=1.5, turn=0, eyes=1.2)
+    milo.to(1326, 1330, armR=130, outR=-10)
+    milo.to(1340, 1344, turn=20, mouth=.3)
+    # 1356-1440 | "So every alarm in town started walking."
+    cut(1356)
     for a in everyone:
         a.bake()
     return c
@@ -1145,15 +1306,93 @@ def build_action_props(cast):
         cell = build_boxes("Battery", [((0, 0, 0), (.24, .24, .50), "black", .04, None), ((0, 0, .17), (.25, .25, .20), "gold", .04, None), ((0, 0, .29), (.10, .10, .09), "metal", .02, None)])
         hold(cell, milo, "Arm.R" if k else "Arm.L", (0, -.76, .08), (math.radians(80), 0, 0), 326, 372)
     # 8-13: outside
-    asleep, peek, scared = sun("asleep", (480, 546), (600, 612)), sun("peek", (612, 660)), sun("scared", (708, END))
+    asleep, peek, scared = sun("asleep", (480, 546), (600, 612)), sun("peek", (612, 660)), sun("scared", (708, SHORT))
     keys(asleep, "scale", 2, [(480 + j * 16, 1 + .035 * (j % 2), "SINE") for j in range(10)])
     keys(peek, "rotation_euler", 1, [(612, 0, "SINE"), (620, math.radians(-4), "SINE"), (634, math.radians(3), "SINE"), (646, 0, C)])
-    keys(scared, "location", 0, [(708, NIGHT, C)] + [(f, NIGHT + .35 * (-1) ** (f // 2), L) for f in range(724, END, 2)])
+    keys(scared, "location", 0, [(708, NIGHT, C)] + [(f, NIGHT + .35 * (-1) ** (f // 2), L) for f in range(724, SHORT, 2)])
     lid = build_boxes("Potlid", [((0, 0, 0), (.62, .62, .08), "metal", .03, None), ((0, 0, .08), (.14, .14, .10), "black", .02, None)])
-    hold(lid, cast["baker"], "Arm.L", (0, -.76, .10), (math.radians(10), 0, 0), (546, 600), (708, END))
-    big = clock(708, END, [(708, (NIGHT + .5, 50, -34), C), (716, (NIGHT + .5, 50, -34), "QUART"), (742, (NIGHT + .5, 50, 8), "SINE"), (END, (NIGHT + .5, 49, 10), C)], s=13.5, ring=((742, END),), arms=((708, 20), (740, 20), (752, 140)))
+    hold(lid, cast["baker"], "Arm.L", (0, -.76, .10), (math.radians(10), 0, 0), (546, 600), (708, SHORT))
+    big = clock(708, SHORT, [(708, (NIGHT + .5, 50, -34), C), (716, (NIGHT + .5, 50, -34), "QUART"), (742, (NIGHT + .5, 50, 8), "SINE"), (SHORT, (NIGHT + .5, 49, 10), C)], s=13.5, ring=((742, SHORT),), arms=((708, 20), (740, 20), (752, 140)))
     for o in big.children_recursive:
         o.visible_shadow = False
+
+
+def rooster():
+    b = [((0, 0, .80), (.62, .95, .60), "white", .08, None), ((0, -.42, 1.25), (.42, .40, .80), "white", .07, None), ((0, -.46, 1.72), (.46, .46, .44), "white", .06, None), ((0, -.76, 1.68), (.20, .24, .12), "gold", .02, None), ((0, -.70, 1.52), (.14, .10, .20), "red", .03, None)]
+    b += [((0, -.62 + k * .15, 2.0 + (.05, .12, .02)[k]), (.12, .15, .26), "red", .03, None) for k in range(3)] + [((s * .24, -.52, 1.78), (.03, .13, .15), "black", .01, None) for s in (-1, 1)] + [((s * .12, -.70, 1.80), (.13, .04, .13), "white", .01, None) for s in (-1, 1)] + [((s * .12, -.73, 1.78), (.07, .03, .08), "black", .005, None) for s in (-1, 1)]
+    b += [((x, .55 + k * .10, 1.15 + k * .22), (.12, .22, .50), m, .04, None) for x in (-.14, .14) for k, m in enumerate(("roof_green", "roof_blue", "red"))] + [((s * .36, .02, .85), (.12, .60, .40), "cream", .05, None) for s in (-1, 1)] + [((s * .17, 0, .28), (.08, .08, .46), "gold", .01, None) for s in (-1, 1)] + [((s * .17, -.10, .03), (.22, .36, .07), "gold", .02, None) for s in (-1, 1)]
+    b += [((.62, -.10, .38), (.24, .80, .58), "beard" if "beard" in MATS else "spruce", .04, None), ((.62, -.10, .74), (.06, .28, .10), "gold", .01, None)] + [((.62, -.10 + q * .28, .38), (.26, .07, .60), "gold", .01, None) for q in (-1, 1)]
+    b += [((0, -.62, 1.28), (.12, .06, .10), "red", .01, None), ((0, -.62, 1.08), (.14, .06, .32), "red", .02, None)]                    # he is going to the office now
+    return build_boxes("Rooster", b)
+
+
+def build_tiktok_props(cast):
+    C, L = "CONSTANT", "LINEAR"
+    milo, dave = cast["milo"], cast["t1"]
+    # the plane
+    X = PLANE
+    clock(780, 858, [(780, (X + 3.6, -3.4, 0), L), (796, (X + .90, -3.4, 0), "SINE"), (802, (X + .87, -2.35, .22), C)], s=.80, walk=((780, 800),), ring=((818, 836),), arms=((780, 20), (806, 20), (816, 70), (836, 30)))
+    belt = build_boxes("Belt", [((0, 0, 0), (1.95, .06, .16), "black", .01, None), ((0, -.04, 0), (.30, .06, .24), "metal", .02, None)])
+    at(belt, X + .87, -2.75, 1.10, 0, (806, 858))
+    # the date
+    X = DATE
+    clock(858, 954, [(858, (X, -1.7, -2.9), C), (872, (X, -1.7, -2.9), "BACK"), (882, (X, -1.7, .10), C)], s=.78, ring=((884, 894),), arms=((858, 20), (884, 90), (898, 60), (908, 100), (918, 60), (928, 100), (940, 30)))
+    # the library
+    X = LIBRARY
+    clock(954, 1038, [(954, (X + 3.4, -1.9, 0), L), (972, (X + 1.05, -1.7, 0), C)], s=.90, walk=((954, 972),), ring=((976, 1034),), arms=((954, 20), (974, 20), (982, 130), (1000, 80), (1016, 130)))
+    r = random.Random(14)
+    for k in range(24):
+        o = build_boxes("Book", [((0, 0, 0), (.34, .12, .46), ("red", "roof_blue", "green", "yellow", "lilac")[k % 5], .02, None)])
+        f, x, y, z = 978 + r.randint(0, 44), X + r.uniform(-2.2, 2.2), r.uniform(-1.6, -.9), r.uniform(3.0, 5.4)
+        fall = f + int(5 + 2.2 * z)
+        keyvec(o, "location", [(f, (x, -.55, z), "QUAD"), (fall, (x + r.uniform(-.3, .3), y, .08), C)])
+        keys(o, "rotation_euler", 0, [(f, 0, L), (fall, math.pi / 2 + math.pi * r.randint(0, 2), C)])
+        show(o, f, 1038)
+    book = build_boxes("Openbook", [((s * .16, 0, 0), (.32, .05, .42), "red", .02, None) for s in (-1, 1)] + [((s * .15, .04, 0), (.28, .04, .37), "white", .01, None) for s in (-1, 1)])
+    at(book, X - .45, -3.45, 1.02, 0, (954, 1038))
+    # the mountain
+    X = MOUNTAIN
+    clock(1038, 1116, [(1038, (X + .85, -1.8, 0), C)], s=.88, ring=((1080, 1096),), arms=((1038, 20), (1070, 20), (1078, 140), (1084, 100), (1090, 140), (1100, 40)))
+    flag = build_boxes("Flag", [((-.55, 0, 0), (1.1, .05, .7), "red", .02, None), ((-.55, -.03, 0), (.40, .03, .40), "white", .02, None), ((-.55, -.05, .06), (.05, .02, .16), "black", .005, None), ((-.50, -.05, 0), (.12, .02, .05), "black", .005, None)])
+    at(flag, X + 1.72, -1.0, 3.95, 0, (1038, 1116))
+    keys(flag, "rotation_euler", 2, [(1038 + j * 5, math.radians(14) * (-1) ** j, "SINE") for j in range(17)])
+    for k in range(46):
+        o = build_boxes("Drop", [((0, 0, 0), (.05, .05, .05), "white", .01, None)])
+        x, y, z, f = X + r.uniform(-1, 5), r.uniform(-5, 1), r.uniform(.5, 5), 1038 - r.randint(0, 40)
+        keyvec(o, "location", [(f, (x, y, z), L), (f + 120, (x - 7, y, z - 2.5), C)])
+        show(o, 1038, 1116)
+    # the rooster
+    X = STREET
+    bird = rooster()
+    keyvec(bird, "location", [(1116, (X + .72, -2.3, 0), C), (1172, (X + .72, -2.3, 0), L)] + [(1172 + j * 4, (X + .72 + j * .36, -2.3, .16 * (j % 2)), "SINE") for j in range(1, 9)])
+    bird.scale = (1.15, 1.15, 1.15)
+    keys(bird, "rotation_euler", 2, [(1116, -.35, C), (1164, -.35, "SINE"), (1172, math.radians(62), C)])
+    keys(bird, "rotation_euler", 0, [(1116, 0, C), (1134, 0, "SINE"), (1140, .16, "SINE"), (1147, 0, "SINE"), (1153, .16, "SINE"), (1160, 0, C)])
+    show(bird, 1116, 1206)
+    note = build_boxes("Note", [((0, 0, 0), (.44, .04, .54), "white", .01, None)] + [((0, -.03, .16 - k * .10), (.30, .02, .035), "black", .003, None) for k in range(4)])
+    hold(note, milo, "Arm.R", (.05, -.74, .16), (math.radians(20), 0, 0), 1116, 1206)
+    # the vampire
+    cape = build_boxes("Cape", [((0, .02, -.20), (.80, 1.04, .05), "black", .02, None), ((0, .02, -.165), (.74, .98, .03), "red", .01, None)] + [((s * .30, .50, -.06), (.14, .26, .30), "red", .02, None) for s in (-1, 1)])
+    hold(cape, cast["vampire"], "Torso", (0, 0, 0), (0, 0, 0), 1206, 1284)
+    fit = build_boxes("Headband", [((0, .40, 0), (.50, .08, .50), "red", .01, None)] + [((s * .07, .06, .245), (.045, .09, .03), "white", .003, None) for s in (-1, 1)])
+    hold(fit, cast["vampire"], "Head", (0, 0, 0), (0, 0, 0), 1206, 1284)
+    # the flashlight
+    ladder = build_boxes("Ladder", [((s * .42, 0, .95), (.10, .14, 1.9), "yellow", .02, None) for s in (-1, 1)] + [((0, 0, .25 + k * .36), (.80, .12, .08), "yellow", .02, None) for k in range(5)] + [((0, .10, 1.88), (1.0, .60, .10), "yellow", .02, None)] + [((s * .42, .55, .92), (.10, .10, 1.84), "metal", .02, None) for s in (-1, 1)])
+    at(ladder, X + .80, -2.2, 0, 0, (1284, 1356))
+    torch = build_boxes("Torch", [((0, 0, 0), (.18, .18, .46), "black", .03, None), ((0, 0, -.30), (.32, .32, .18), "red", .04, None), ((0, 0, -.42), (.28, .28, .08), "lantern", .03, None)])
+    hold(torch, dave, "Arm.R", (0, -.80, 0), (math.radians(90), 0, 0), 1284, 1356)
+    rays = build_boxes("Rays", [((.62 * math.cos(a), 0, .62 * math.sin(a)), (.15, .08, .15), "sunon", .03, None) for a in [k * math.pi / 5 for k in range(10)]] + [((.84 * math.cos(a), 0, .84 * math.sin(a)), (.10, .06, .10), "sunon", .02, None) for a in [k * math.pi / 5 for k in range(10)]])
+    hold(rays, dave, "Head", (0, .24, -.30), (math.radians(-90), 0, 0), 1284, 1356)                          # very convincing
+    chair = build_boxes("Lounger", [((0, -.35, .74), (.95, 1.7, .10), "roof_blue", .03, None), ((0, .42, 1.15), (.95, .12, .90), "roof_blue", .03, None)] + [((s * .40, y, .35), (.08, .08, .70), "white", .01, None) for s in (-1, 1) for y in (-1.0, .3)])
+    at(chair, X - .75, -2.2, 0, 0, (1284, 1356))
+    shades = build_boxes("Shades", [((0, .27, .285), (.50, .15, .05), "black", .01, None)])
+    hold(shades, milo, "Head", (0, 0, 0), (0, 0, 0), 1284, 1356)
+    # everybody
+    X = ROAD
+    for k in range(17):
+        row, col = divmod(k, 3)
+        x, y = X + (col - 1) * 2.5 + (.5 if row % 2 else -.3), 1.5 + row * 3.6 + (col == 1) * -1.2
+        clock(1356, 1440, [(1356, (x, y + 4.2, 0), L), (1440, (x * 1.0, y - 2.4, 0), C)], s=(.85, 1.0, .72, .95)[k % 4], walk=((1356, 1440),), ring=((1396, 1438),) if k % 2 else ((1404, 1438),), col=("red", "roof_blue", "green", "lilac", "hoodie")[k % 5], arms=((1356, 20), (1390, 20), (1400, 110 + 10 * (k % 4))))
 
 
 def build_particles():
@@ -1173,7 +1412,7 @@ def build_particles():
             while any((p - Vector(c)).length < 3.6 for s in SHOTS for c in s["cam"]):       # never right in the lens
                 p = Vector((r.uniform(x0, x1), r.uniform(y0, y1), r.uniform(z0, z1)))
             for a in range(3):
-                fc = keys(ob, "location", a, [(0, p[a], "LINEAR"), (END, p[a] + r.uniform(-1.5, 1.5) * (.3 if a == 2 else 1), "LINEAR")])
+                fc = keys(ob, "location", a, [(0, p[a], "LINEAR"), (SHORT, p[a] + r.uniform(-1.5, 1.5) * (.3 if a == 2 else 1), "LINEAR")])
                 m = fc.modifiers.new("NOISE")
                 m.scale, m.strength, m.phase = r.uniform(26, 48), .7, r.random() * 100
 
@@ -1199,7 +1438,16 @@ SHOTS = [
     S(546, NIGHT, -7.2, 1.8, .7, -1.8, 1.8, who=("milo", "jax", "baker"), fs=9, shake=((556, 596, .06),)),
     dict(f=600, cam=((NIGHT, -4, 5), (NIGHT, -1, 5.4)), at=((NIGHT, 30, 12.6), (NIGHT, 30, 12.8)), lens=28, fs=22, focus=(NIGHT, 32, 12), who=(), fill=0),
     S(660, NIGHT, -5.4, 1.8, .7, -1.6, 1.75, lens=30, who=("milo",), fs=8),
-    dict(f=708, cam=((NIGHT, -12, 1.4), (NIGHT, -11, 1.4)), at=((NIGHT, 10, 6.4), (NIGHT, 10, 9.4)), lens=23.5, fs=18, focus=(NIGHT, 6, 3), who=(), fill=.6, shake=((716, END - 1, .16),)),
+    dict(f=708, cam=((NIGHT, -12, 1.4), (NIGHT, -11, 1.4)), at=((NIGHT, 10, 6.4), (NIGHT, 10, 9.4)), lens=23.5, fs=18, focus=(NIGHT, 6, 3), who=(), fill=.6, shake=((716, SHORT - 1, .16),)),
+    # the extra scenes of the TikTok version
+    S(780, PLANE, -7.6, 1.8, .5, -2.4, 1.75, fs=9, shake=((780, 857, .06),)),
+    S(858, DATE, -7.8, 1.8, .6, -2.2, 1.65, fs=9, who=("milo", "girl")),
+    S(954, LIBRARY, -8.0, 1.8, .5, -2.4, 1.8, fs=9, shake=((976, 1036, .06),)),
+    S(1038, MOUNTAIN, -8.6, 1.9, .5, -2.4, 1.7, fs=12, who=("milo@1060-1116",)),
+    S(1116, STREET, -7.4, 1.7, .5, -2.4, 1.65, fs=9),
+    S(1206, STREET, -8.0, 1.8, .5, -2.4, 1.75, fs=9),
+    S(1284, STREET, -8.2, 1.9, .5, -2.4, 2.1, fs=9, who=("milo", "t1")),
+    dict(f=1356, cam=((ROAD, -9.5, 1.3), (ROAD, -9.0, 1.3)), at=((ROAD, 6, 2.6), (ROAD, 6, 2.9)), lens=26, fs=14, focus=(ROAD, 2, 2), who=(), fill=.6, shake=((1356, 1439, .10),)),
 ]
 
 
@@ -1355,13 +1603,13 @@ def encode(args, out, frames):
     sc.render.resolution_x = int(1080 * args.scale / 100) // 2 * 2
     sc.render.resolution_y = int(1920 * args.scale / 100) // 2 * 2
     sc.render.resolution_percentage = 100
-    sc.render.fps, sc.frame_start, sc.frame_end = FPS, args.start, args.end
+    sc.render.fps, sc.frame_start, sc.frame_end = FPS, 0, len(frames) - 1
     sc.view_settings.view_transform = "Standard"                # AgX is already in the PNGs
     seq = sc.sequence_editor_create().sequences
-    strip = seq.new_image("frames", str(frames[0]), 1, args.start, fit_method="FIT")
+    strip = seq.new_image("frames", str(frames[0]), 1, 0, fit_method="FIT")
     for f in frames[1:]:
         strip.elements.append(f.name)
-    mp4 = out / "in_this_town_snooze.mp4"
+    mp4 = out / f"in_this_town_snooze_{args.version}.mp4"
     mp4_settings(sc, mp4)
     if args.vo:
         seq.new_sound("vo", str(Path(args.vo).resolve()), 2, 0)
@@ -1392,6 +1640,7 @@ def main():
     build_sets()
     cast = cast_and_animate()
     build_action_props(cast)
+    build_tiktok_props(cast)
     build_particles()
     build_cameras(cast)
     setup_render(args, out)
@@ -1428,7 +1677,11 @@ def main():
     if missing:
         print(f"{len(missing)} frames are not finished yet (first: {missing[0]}). Run the same command again.")
         return
-    encode(args, out, frames)
+    if args.part:
+        print("Part rendered. Run without --start and --end to make the MP4.")
+        return
+    order = ((0, SHORT),) if args.version == "shorts" else TIKTOK
+    encode(args, out, [folder / f"f_{f:04d}.png" for a, b in order for f in range(a, b)])
 
 
 if __name__ == "__main__":
