@@ -1418,7 +1418,7 @@ def build_action_props(cast):
     # 5: candles
     X = DATE
     P = (X + 1.45, -.55, 0)
-    bed("smug", 288, 342, steps(296, 314, (X + 5.2, -.2, 0), P), s=1.2, yaw=-8, tie=True, roll=beat(296, 314, 4, -6, 6) + [(318, 0)], armL=[(288, None), (314, None), (320, (X + .42, -.9, 2.55))], armR=[(288, None), (314, None), (320, (X + 2.35, -1.5, 1.75))])
+    bed("smug", 288, 342, steps(303, 316, (X + 8.0, .4, 0), P), s=1.2, yaw=-8, tie=True, roll=beat(296, 314, 4, -6, 6) + [(318, 0)], armL=[(288, None), (314, None), (320, (X + .42, -.9, 2.55))], armR=[(288, None), (314, None), (320, (X + 2.35, -1.5, 1.75))])
     bed("happy", 342, 378, [(342, P, C)], s=1.2, yaw=-8, tie=True, armL=[(342, (X + .42, -.9, 2.55)), (348, (X + .42, -.9, 2.75))], armR=[(342, (X + 2.35, -1.5, 1.75)), (352, (X + 1.15, -1.8, 1.50))], roll=beat(342, 378, 9, -4, 4))
     cand = [((0, 0, .02), (.56, .12, .08), "gold", .02, None), ((0, 0, -.12), (.10, .10, .24), "gold", .02, None)] + [((k * .22, 0, .20), (.10, .10, .30), "wax", .02, None) for k in (-1, 0, 1)] + [((k * .22, 0, .42), (.07, .07, .13), "spark", .02, None) for k in (-1, 0, 1)]
     for n, x, y, z, f in ((0, X + .42, -1.05, 2.85, 378), (1, X + 2.32, -1.7, 2.05, 346)):
@@ -1495,7 +1495,7 @@ def build_tiktok_props(cast):
     # in broad daylight
     X = DRIVE
     P = (X + 1.10, -.65, 0)
-    bed("big", 744, 812, steps(774, 790, (X + 5.0, .2, 0), P, 5), s=1.05, yaw=-6, roll=beat(774, 790, 4, -6, 6) + [(794, 0)], armL=[(744, None), (790, None), (798, (X - .75, -2.8, 1.2)), (804, (X + .1, -2.1, 2.9)), (810, (X + .75, -1.8, 1.6))])
+    bed("big", 744, 812, steps(774, 790, (X + 8.5, 1.2, 0), P, 5), s=1.05, yaw=-6, roll=beat(774, 790, 4, -6, 6) + [(794, 0)], armL=[(744, None), (790, None), (798, (X - .75, -2.8, 1.2)), (804, (X + .1, -2.1, 2.9)), (810, (X + .75, -1.8, 1.6))])
     pat = [(f, (X + .62, -1.75, (1.55, 1.85)[k % 2])) for k, f in enumerate(range(816, 852, 6))]
     bed("happy", 812, 852, [(812, P, C)], s=1.05, yaw=-6, armL=[(812, (X + .75, -1.8, 1.6))] + pat, armR=[(812, None), (820, (X + 1.65, -1.75, 1.45))], roll=beat(812, 852, 9, -4, 4), talk=(818, 846))
     q = build_boxes("Drop_quilt", [((0, 0, 0), (1.55, 1.0, .34), "kidtop", .13, None), ((0, .46, .10), (1.58, .20, .22), "white", .07, None)])
@@ -1619,32 +1619,84 @@ def build_particles():
 # ------------------------------------------------------------------------------------------------------- cameras
 # start, camera A>B, target A>B, lens, f-stop, focus (actor or point), faces to protect ("name" or "name@first-last"),
 # optional stops on the way (frame, camera, target) and (from, to, amount) shakes
-def S(f, X, y=-7.0, z=1.9, push=.5, ty=-1.8, tz=1.8, lens=28, fs=6.3, focus="milo", who=("milo",), dx=0.0, **k):
-    """The usual shot: from the front, slowly closer."""
-    return dict(f=f, cam=((X + dx, y, z), (X + dx, y + push, z)), at=((X + dx, ty, tz), (X + dx, ty, tz)), lens=lens, fs=fs, focus=focus, who=who, **k)
+def V(f, p, dist, yaw=0, up=.2, lens=28, fs=8, focus="milo", who=(), to=None, p1=None, yaw1=None, up1=None, snap=None, fly=None, **k):
+    """A camera on a circle around the point p: closer, further, from the side, from below. snap=(f0, f1): it jumps in instead of gliding.
+    fly=[(frame, point, distance, yaw, height)]: a drone or a crane, from one place to the next. zoom=[(frame, lens)]: the lens moves."""
+    def eye(q, d, y, u):
+        a = math.radians(y)
+        return (q[0] + math.sin(a) * d, q[1] - math.cos(a) * d, max(.25, q[2] + u))
+    q1 = p1 or p
+    c0 = eye(p, dist, yaw, up)
+    c1 = eye(q1, to or dist * .93, yaw if yaw1 is None else yaw1, up if up1 is None else up1)
+    if snap:
+        k["mid"] = ((snap[0], c0, p), (snap[1], c1, q1))
+    if fly:
+        c0, p = eye(*fly[0][1:]), fly[0][1]
+        c1, q1 = eye(*fly[-1][1:]), fly[-1][1]
+        k["mid"] = tuple((g[0], eye(*g[1:]), g[1]) for g in fly[1:])
+    return dict(f=f, cam=(c0, c1), at=(p, q1), lens=lens, fs=fs, focus=focus, who=who, **k)
 
 
 SHOTS = [
-    S(0, HOME, -8.4, 2.0, .3, -2.4, 2.25, fs=10, shake=((29, 36, .20),)),
-    S(48, PORCH, -8.6, 2.0, .3, -2.4, 2.50, fs=10, shake=((78, 86, .16),), who=("milo@70-126",)),
-    S(126, BUS, -8.4, 2.0, .4, -2.4, 2.25, fs=10, shake=((126, 160, .05), (166, 215, .05)), who=("milo@146-216",)),
-    S(216, WORK, -8.4, 2.2, .4, -2.4, 2.25, fs=10),
-    S(288, DATE, -8.5, 2.1, .3, -2.4, 2.35, fs=10, shake=((312, 318, .10),)),
-    S(378, WALLX, -7.6, 2.3, .3, -1.4, 2.75, fs=11),
-    S(444, HOTEL, -8.6, 1.8, .3, -2.4, 2.60, fs=10, who=("milo@468-510",)),
-    S(510, ROOMX, -8.5, 2.2, .4, -2.4, 2.40, fs=10, shake=((522, 530, .10),)),
-    S(570, ROOMX, -8.1, 2.2, .5, -2.4, 2.45, fs=10),
-    S(624, ROOMX, -7.5, 2.2, .7, -2.4, 2.45, fs=10, dx=.10),
-    S(672, ROOMX, -8.7, 2.1, .3, -2.4, 2.35, fs=10, shake=((680, 690, .24),)),
-    # the extra scenes of the TikTok version
-    S(744, DRIVE, -8.5, 2.0, .3, -2.4, 2.25, fs=10, who=("milo@768-852",)),
-    S(852, FARE, -8.4, 2.0, .4, -2.4, 2.20, fs=10),
-    S(924, MEET, -8.4, 2.3, .4, -2.4, 2.35, fs=10),
-    S(996, RUN, -8.4, 2.0, .1, -2.4, 2.30, fs=10, shake=((996, 1086, .05),)),
-    S(1086, DINNER, -8.4, 2.1, .3, -2.4, 2.25, fs=10, shake=((1119, 1132, .20),)),
-    S(1176, FENCE, -8.5, 2.1, .3, -2.4, 2.40, fs=10, shake=((1226, 1234, .16),)),
-    S(1254, STORE, -8.5, 2.2, .4, -2.4, 2.50, fs=10),
-    S(1344, GRAN, -8.5, 2.1, .4, -2.4, 2.35, fs=10),
+    # 1 the bed is huge, and then it pulls
+    V(0, (HOME + .30, -2.2, 1.85), 5.9, -14, -.9, to=4.9, p1=(HOME + .30, -2.3, 1.80), up1=-.5, snap=(28, 34), who=("milo",), shake=((29, 36, .20),)),
+    # 2 out of the door / the leg / five more minutes
+    V(48, (0, 0, 0), 1, fly=[(48, (PORCH + .4, .5, 3.2), 13.0, 34, 7.5), (76, (PORCH + .1, -1.8, 1.7), 6.2, 14, -.5)]),                       # a drone comes down over the street
+    V(77, (PORCH - .45, -2.7, .95), 4.3, 24, -.2, to=3.6, shake=((78, 86, .12),)),
+    V(94, (PORCH + 0.00, -1.9, 2.15), 6.0, -10, -1.0, to=5.2, who=("milo",)),
+    # 3 the bus / who is behind the paper / the seat
+    V(126, (BUS - .10, -2.2, 1.75), 6.3, 12, -.2, shake=((126, 160, .05),)),
+    V(160, (BUS + 1.0, -1.4, 2.10), 5.2, -8, -.2, to=3.6, snap=(168, 173), focus=(BUS + 1.15, -1.0, 2.1), shake=((174, 188, .04),)),      # crash zoom
+    V(188, (BUS - 0.10, -2.2, 1.70), 5.7, -16, .1, who=("milo",), shake=((188, 215, .04),)),
+    # 4 whose nap is this / his
+    V(216, (0, 0, 0), 1, focus="boss", fly=[(216, (WORK + 1.05, -1.5, 1.95), 2.9, 14, .9), (242, (WORK + .85, -1.6, 1.85), 4.4, 6, .9)]),        # close, and slowly out
+    V(243, (WORK + .10, -2.2, 1.80), 5.4, -14, .1, who=("milo",)),
+    # 5 the date / the third guest / she has decided
+    V(288, (0, 0, 0), 1, who=("milo@304-313",), fly=[(288, (DATE - .1, -1.0, 2.6), 11.5, 30, 5.5), (304, (DATE - .25, -2.7, 1.65), 5.0, 10, .1), (313, (DATE - .25, -2.7, 1.65), 4.8, 8, .1)]),
+    V(313, (DATE + .45, -1.6, 2.35), 6.3, -16, -1.7, to=5.3, focus="girl", shake=((313, 319, .10),)),
+    V(343, (DATE - 0.30, -2.2, 1.75), 5.9, -10, .3, who=("milo",)),
+    # 6 quietly / too late
+    V(378, (WALLX - .10, 0, 2.95), 6.1, -22, -1.8, p1=(WALLX - .10, 0, 2.55), up1=-1.4),
+    V(424, (WALLX + .55, .6, 2.85), 6.2, 10, -.1, to=4.6, p1=(WALLX + .85, 1.2, 3.05), snap=(430, 435), focus=(WALLX + .95, 3.0, 3.2)),
+    # 7 freedom
+    V(444, (0, 0, 0), 1, fly=[(444, (HOTEL + .2, 2.0, 5.6), 15.0, -36, 8.5), (475, (HOTEL - .25, -2.4, 2.1), 6.6, 8, -1.2)]),                      # the big drone shot
+    V(476, (0, 0, 0), 1, who=("milo",), fly=[(476, (HOTEL - .85, -3.0, 1.85), 3.6, -14, -.6), (510, (HOTEL - .45, -2.4, 2.3), 6.0, -24, -.9)]),
+    # 8 peace
+    V(510, (ROOMX + .25, -1.9, 1.75), 6.0, 14, .5, shake=((522, 530, .10),)),
+    V(535, (0, 0, 0), 1, who=("milo",), fly=[(535, (ROOMX - .15, -1.5, 2.00), 3.2, -14, 1.2), (570, (ROOMX + .25, -1.2, 1.9), 5.0, 6, 2.0)]),          # a crane, up and away
+    # 9 ring ring
+    V(570, (ROOMX + .35, -1.3, 2.05), 5.0, 0, .2, to=4.6, who=("milo",)),
+    V(596, (ROOMX + .95, -.9, 2.45), 5.2, 10, -.5, to=3.7, snap=(602, 607), focus=(ROOMX + .9, -.7, 2.5)),
+    # 10 he is here
+    V(624, (ROOMX + .45, -.9, 2.50), 5.0, -10, -.9, to=3.6, focus=(ROOMX + .8, -.7, 2.6)),
+    V(652, (ROOMX - .30, -1.5, 2.05), 4.0, 6, .1, to=2.6, snap=(653, 657), who=("milo",)),
+    # 11 two of them
+    V(672, (0, 0, 0), 1, who=("milo",), shake=((680, 690, .24),), fly=[(672, (ROOMX + .2, -2.0, 1.9), 6.3, -14, .2), (712, (ROOMX + .2, -2.0, 1.9), 5.8, 16, .8)]),   # around them
+    V(712, (ROOMX + .20, -2.5, 1.85), 4.9, -14, -.4, to=4.6, who=("milo@712-736",)),
+    # ------------------------------------------------------------ the extra scenes of the TikTok version
+    V(744, (0, 0, 0), 1, fly=[(744, (DRIVE + .3, 1.0, 3.4), 13.0, -34, 7.5), (774, (DRIVE - .1, -2.0, 1.75), 5.9, 12, -.6)]),
+    V(786, (DRIVE + 0.10, -2.0, 2.10), 6.4, -14, -.8, to=5.7),
+    V(814, (DRIVE + 1.05, -1.6, 1.75), 4.1, 12, .9, to=3.4, who=("milo",)),
+    V(852, (FARE - 0.25, -2.0, 1.80), 6.2, 14, .2, who=("milo",)),
+    V(876, (FARE + .50, -1.4, 1.35), 5.0, 24, .7, to=3.6, focus=(FARE + .1, -1.4, .6)),
+    V(900, (FARE - 0.15, -2.2, 1.80), 5.5, -12, .1, who=("milo",)),
+    V(924, (MEET - 0.25, -2.1, 1.85), 6.2, 12, .4, who=("milo", "boss")),
+    V(944, (MEET + 1.05, -1.6, 1.80), 5.0, -14, .5, to=3.4, snap=(946, 951), focus="boss", who=("boss",)),
+    V(976, (MEET - .55, -2.9, 1.75), 4.0, 14, .1, to=3.7, who=("milo",)),
+    V(996, (0, 0, 0), 1, who=("milo@1014-1034",), shake=((1012, 1034, .05),), fly=[(996, (RUN + .3, 1.0, 1.6), 13.5, 26, 8.0), (1014, (RUN - .15, -2.4, 1.75), 6.0, 4, -.4), (1034, (RUN - .2, -2.6, 1.75), 5.4, 0, -.6)]),   # the chase from the air
+    V(1034, (RUN - 0.20, -2.2, 1.85), 6.5, 14, -1.3, to=5.7, who=("milo",), shake=((1034, 1086, .06),)),
+    V(1086, (DINNER - .20, -2.7, 1.60), 4.4, -12, .3, who=("milo",)),
+    V(1116, (DINNER + .15, -1.8, 1.85), 6.6, -8, .5, to=6.0, shake=((1119, 1132, .20),)),
+    V(1144, (DINNER + 1.10, -1.5, 1.90), 4.2, -10, .3, to=3.6, focus="jax", who=("jax",)),
+    V(1176, (FENCE - 0.30, -1.8, 1.85), 6.5, 10, -.3, who=("milo",)),
+    V(1206, (FENCE + 0.30, -.8, 2.55), 7.2, -12, -2.1, to=6.6, shake=((1226, 1234, .16),)),
+    V(1232, (FENCE - 0.35, -2.4, 1.80), 5.8, 10, 0, who=("milo",)),
+    V(1254, (STORE - 0.15, -2.4, 1.70), 5.7, -12, .2, who=("milo",)),
+    V(1287, (STORE + .95, -.4, 2.45), 6.2, 0, .1, to=4.4, focus=(STORE + .95, 0, 2.6)),
+    V(1318, (STORE - 0.20, -2.8, 1.65), 4.9, 12, .1, to=4.2, who=("milo",)),
+    V(1344, (0, 0, 0), 1, who=("milo@1362-1376", "grandma@1362-1376"), fly=[(1344, (GRAN + .4, 0, 3.0), 12.5, 30, 7.0), (1362, (GRAN - .15, -2.1, 1.95), 6.2, 10, .1), (1376, (GRAN - .15, -2.1, 1.95), 6.0, 8, .1)]),
+    V(1376, (GRAN + .75, -1.4, 2.35), 4.1, -10, -.1, to=3.7, focus="grandma", who=("grandma",)),
+    V(1407, (0, 0, 0), 1, who=("milo@1407-1424",), fly=[(1407, (GRAN - .20, -2.1, 1.95), 5.6, -8, .1), (1420, (GRAN - .20, -2.1, 1.95), 5.8, -8, .1), (1440, (GRAN + .3, 0, 3.0), 12.5, -26, 6.5)]),   # and away
 ]
 
 
