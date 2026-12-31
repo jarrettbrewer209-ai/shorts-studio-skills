@@ -1667,32 +1667,84 @@ def build_particles():
 # ------------------------------------------------------------------------------------------------------- cameras
 # start, camera A>B, target A>B, lens, f-stop, focus (actor or point), faces to protect ("name" or "name@first-last"),
 # optional stops on the way (frame, camera, target) and (from, to, amount) shakes
-def S(f, X, y=-7.0, z=1.9, push=.5, ty=-1.8, tz=1.8, lens=28, fs=6.3, focus="milo", who=("milo",), dx=0.0, **k):
-    """The usual shot: from the front, slowly closer."""
-    return dict(f=f, cam=((X + dx, y, z), (X + dx, y + push, z)), at=((X + dx, ty, tz), (X + dx, ty, tz)), lens=lens, fs=fs, focus=focus, who=who, **k)
+def V(f, p, dist, yaw=0, up=.2, lens=28, fs=8, focus="milo", who=(), to=None, p1=None, yaw1=None, up1=None, snap=None, fly=None, **k):
+    """A camera on a circle around the point p: closer, further, from the side, from below. snap=(f0, f1): it jumps in instead of gliding.
+    fly=[(frame, point, distance, yaw, height)]: a drone or a crane, from one place to the next. zoom=[(frame, lens)]: the lens moves."""
+    def eye(q, d, y, u):
+        a = math.radians(y)
+        return (q[0] + math.sin(a) * d, q[1] - math.cos(a) * d, max(.25, q[2] + u))
+    q1 = p1 or p
+    c0 = eye(p, dist, yaw, up)
+    c1 = eye(q1, to or dist * .93, yaw if yaw1 is None else yaw1, up if up1 is None else up1)
+    if snap:
+        k["mid"] = ((snap[0], c0, p), (snap[1], c1, q1))
+    if fly:
+        c0, p = eye(*fly[0][1:]), fly[0][1]
+        c1, q1 = eye(*fly[-1][1:]), fly[-1][1]
+        k["mid"] = tuple((g[0], eye(*g[1:]), g[1]) for g in fly[1:])
+    return dict(f=f, cam=(c0, c1), at=(p, q1), lens=lens, fs=fs, focus=focus, who=who, **k)
 
 
 SHOTS = [
-    S(0, PLAZA, -8.7, 1.9, .3, -2.4, 2.60, fs=10, shake=((5, 16, .34),)),
-    S(48, PLAZA, -8.4, 2.0, .3, -2.4, 2.30, fs=10, shake=((90, 95, .08),)),
-    S(108, CROSS, -8.4, 2.0, .4, -2.4, 2.25, fs=10),
-    S(174, BEACH, -8.4, 2.0, .4, -2.4, 2.25, fs=10, shake=((206, 212, .10),)),
-    S(246, TOWN, -8.5, 2.3, .3, -2.4, 2.45, fs=11, shake=((282, 288, .10),)),
-    S(318, SWINGS, -8.5, 2.1, .3, -2.4, 2.40, fs=10, shake=((371, 380, .16),)),
-    S(396, SHINE, -7.8, 1.5, .4, -2.4, 1.75, fs=10),
-    S(486, ROW, -8.5, 1.9, .2, -2.4, 2.50, fs=10, shake=((494, 503, .20),)),
-    S(564, ROW, -8.2, 1.9, .5, -2.4, 2.55, fs=10),
-    S(618, ROW, -8.4, 1.7, .2, -2.4, 2.75, fs=14, shake=((628, 642, .36),)),
-    S(666, LAST, -8.4, 1.9, .3, -2.4, 2.35, fs=10),
-    # the extra scenes of the TikTok version
-    S(744, LIBRARY, -8.4, 2.0, .4, -2.4, 2.25, fs=10, shake=((789, 798, .18),)),
-    S(828, LAUNDRY, -8.4, 2.0, .4, -2.4, 2.15, fs=10, shake=((886, 910, .08),)),
-    S(942, ATTIC, -8.3, 2.0, .4, -2.4, 2.10, fs=10),
-    S(1038, DESERT, -8.4, 2.0, .4, -2.4, 2.15, fs=10, shake=((1078, 1086, .20),)),
-    S(1122, DISHES, -8.2, 2.0, .4, -2.4, 2.10, fs=10),
-    S(1188, HALL, -8.5, 2.0, .3, -2.4, 2.35, fs=10, shake=((1206, 1211, .10), (1236, 1244, .16))),
-    S(1278, KITCHEN, -8.4, 2.0, .4, -2.4, 2.15, fs=10, who=("milo@1278-1328", "grandma")),
-    S(1356, UNDERBED, -7.8, 1.7, .4, -2.4, 1.95, fs=10, shake=((1407, 1416, .16),)),
+    # 1 she lands
+    V(0, (PLAZA + .15, -.8, 2.30), 7.8, -12, -1.7, to=7.2, p1=(PLAZA + .10, -.8, 2.70), snap=(18, 40), fs=11, who=("milo",), shake=((5, 16, .34),)),
+    # 2 here is your mop / thanks
+    V(48, (PLAZA + .05, -1.8, 2.15), 6.9, 14, -.6, shake=((78, 84, .08),)),
+    V(80, (PLAZA - .80, -2.9, 1.80), 4.4, -16, -.2, to=3.6, snap=(82, 87), who=("milo",), shake=((90, 95, .08),)),
+    # 3 the drone finds one man with a mop / his face
+    V(108, (0, 0, 0), 1, fly=[(108, (CROSS + .3, 0, 2.6), 13.0, 32, 8.0), (134, (CROSS + .10, -2.0, 1.95), 6.4, 12, -.2)]),
+    V(140, (CROSS - .60, -2.9, 1.45), 4.5, -14, .3, to=3.9, who=("milo",)),
+    # 4 live / her / the beach from above
+    V(174, (BEACH + .95, -2.0, 1.85), 3.9, 10, .1, to=4.8, fs=10, focus="mayor", who=("mayor@174-200",)),
+    V(200, (BEACH + .02, -1.8, 2.00), 6.4, -12, -.6, who=("milo",), shake=((206, 212, .14),)),
+    V(219, (0, 0, 0), 1, who=("milo@219-231",), fly=[(219, (BEACH + .10, -2.2, 1.85), 5.9, -8, .1), (231, (BEACH + .10, -2.0, 1.85), 6.6, -4, .8), (246, (BEACH + .4, 0, 2.2), 12.5, 12, 7.0)]),
+    # 5 the whole town / there!
+    V(246, (0, 0, 0), 1, fly=[(246, (TOWN + .1, 1.6, 3.2), 13.8, 24, 5.6), (276, (TOWN + .30, -1.4, 2.3), 7.4, 10, .6)]),
+    V(278, (TOWN + 1.0, 1.0, 3.05), 6.0, 8, -1.5, to=5.2, focus="mom", shake=((282, 288, .10),)),
+    V(290, (TOWN - .55, -2.9, 1.35), 4.7, 16, .7, to=4.1, who=("milo",)),
+    # 6 fun / twice
+    V(318, (SWINGS - .05, -2.4, 1.85), 5.2, -14, -.9, who=("milo",)),
+    V(350, (SWINGS + 1.1, .8, 3.10), 6.6, 10, -1.9, to=5.4, focus="mom"),
+    V(370, (SWINGS + .0, -2.2, 1.70), 5.4, -10, .7, who=("milo",), shake=((371, 380, .16),)),
+    # 7 the reflection / and up
+    V(396, (SHINE - .30, -3.0, 1.15), 4.2, 6, .1, to=3.7),
+    V(430, (0, 0, 0), 1, who=("milo@434-458",), fly=[(430, (SHINE - .20, -2.9, 1.65), 4.6, -10, -.7), (458, (SHINE - .1, -2.6, 1.8), 6.0, -2, .5), (486, (SHINE + .2, -1.0, 2.2), 12.0, 14, 7.0)]),
+    # 8 she sits down / nothing left
+    V(486, (ROW + .35, -.6, 2.35), 7.8, -10, -1.6, to=7.4, shake=((494, 503, .20),)),
+    V(526, (0, 0, 0), 1, focus="mom", fly=[(526, (ROW + 1.45, 2.6, 4.0), 5.2, 10, -.4), (564, (ROW + 1.1, 1.8, 3.6), 8.2, 4, .4)]),
+    # 9 do not say it
+    V(564, (ROW - .70, -2.9, 1.75), 4.0, -10, -.1, to=3.6, who=("milo",)),
+    V(582, (ROW + 1.50, 2.6, 4.2), 5.6, 4, -.5, to=3.7, snap=(588, 602), focus="mom", who=("mom",)),
+    V(602, (ROW - .05, -.8, 2.55), 7.7, 6, -1.6, to=7.2, who=("milo",)),
+    # 10 oh
+    V(618, (ROW + .25, .2, 3.6), 9.0, -8, -3.0, to=10.2, p1=(ROW + .35, 1.0, 5.0), snap=(622, 634), fs=16, shake=((628, 642, .36),)),
+    V(646, (ROW + .0, -.9, 2.6), 7.6, 6, -1.4, who=("milo",)),
+    # 11 the good life / caught
+    V(666, (0, 0, 0), 1, who=("milo@690-728",), fly=[(666, (LAST + .8, 1.5, 3.0), 13.5, 30, 7.5), (688, (LAST - .05, -1.8, 2.05), 6.8, 8, .1), (728, (LAST - .05, -1.8, 2.05), 6.6, 4, .1)]),
+    V(728, (LAST - .75, -2.8, 1.60), 4.8, -8, 0, to=3.6, snap=(731, 736), who=("milo",)),
+    # ------------------------------------------------------------ the extra scenes of the TikTok version
+    V(744, (LIBRARY - .75, -2.9, 1.70), 4.0, 12, .1, to=3.5, who=("milo",)),
+    V(784, (LIBRARY + .30, -1.8, 2.30), 6.4, -12, -.9, to=5.9, who=("milo",), shake=((789, 798, .18),)),
+    V(828, (LAUNDRY + .75, -1.8, 1.65), 4.0, 12, .3, to=4.6, focus="jax", who=("jax",)),
+    V(872, (LAUNDRY + .10, -2.2, 1.90), 6.2, -12, -.7, who=("milo",), shake=((886, 910, .08),)),
+    V(912, (0, 0, 0), 1, who=("milo@912-920",), fly=[(912, (LAUNDRY - .15, -2.4, 1.75), 5.3, 8, .1), (942, (LAUNDRY + .3, -1.8, 1.9), 7.6, 16, 2.6)]),
+    V(942, (ATTIC + .05, -2.4, 1.70), 5.8, 14, .2, who=("milo",)),
+    V(972, (ATTIC + 1.05, -2.0, 1.70), 4.4, -12, -.3, to=3.6, focus="dave"),
+    V(1006, (0, 0, 0), 1, who=("milo@1006-1016",), fly=[(1006, (ATTIC - .15, -2.6, 1.70), 5.0, -10, .1), (1038, (ATTIC + .2, -2.0, 1.7), 7.0, 6, 2.4)]),
+    V(1038, (0, 0, 0), 1, fly=[(1038, (DESERT + .4, .5, 2.6), 15.0, -34, 9.0), (1066, (DESERT + .10, -2.3, 1.80), 5.9, -10, .1), (1076, (DESERT + .10, -2.3, 1.80), 5.8, -8, .1)]),
+    V(1076, (DESERT + .60, -2.3, 1.75), 5.4, 14, -.9, to=4.9, focus="boss", who=("boss",), shake=((1078, 1086, .20),)),
+    V(1100, (DESERT + .05, -2.4, 1.70), 5.5, -8, .2, who=("milo",)),
+    V(1122, (DISHES - .10, -2.3, 1.75), 5.9, 12, .2, who=("milo",)),
+    V(1144, (DISHES + 1.05, -1.8, 1.75), 4.6, -10, .2, to=3.4, snap=(1148, 1153), focus=(DISHES + 1.05, -1.8, 1.7)),
+    V(1168, (DISHES - .60, -2.8, 1.70), 4.5, 10, .1, who=("milo",)),
+    V(1188, (HALL + .05, -2.2, 1.85), 7.2, 12, .6, who=("milo",), shake=((1206, 1211, .10),)),
+    V(1226, (HALL + .10, -.8, 2.65), 7.6, -8, -1.9, to=7.4, who=("milo",), shake=((1236, 1244, .16),)),
+    V(1252, (HALL + .0, -2.4, 1.80), 5.6, 10, .2, who=("milo",)),
+    V(1278, (KITCHEN + .75, -2.1, 2.00), 5.0, -14, -.6, to=4.4, focus="grandma", who=("grandma",)),
+    V(1302, (KITCHEN + .05, -2.2, 1.95), 6.0, 10, .3, who=("milo@1302-1326",)),
+    V(1356, (UNDERBED + .10, -2.3, 1.30), 5.0, 12, -.4, who=("milo",)),
+    V(1390, (UNDERBED - .45, -2.8, 1.20), 4.4, -10, .1, to=3.7, who=("milo",)),
+    V(1405, (UNDERBED + .15, -2.0, 1.75), 6.4, 8, -.5, shake=((1407, 1416, .16),)),
 ]
 
 
