@@ -34,7 +34,8 @@ VOICEOVER, TIKTOK (lines with * are only in this version, CAPITALS = screaming; 
     47.30-50.55  * Even the horse was quiet, but only because it was chewing my garage.
     50.80-53.55  There was just one problem. I'm the narrator.
     53.80-56.55  Talking is my whole job, and I just said all of it again.
-    56.80-59.80  So it's all coming back. Starting with the horse.
+    56.80-59.55  Make sure to follow to stay up to date.
+    59.80-62.80  Because it's all coming back. Starting with the horse.
 
 VOICEOVER, SHORTS
     00.00-02.30  In this town, whatever you say comes back.
@@ -46,7 +47,8 @@ VOICEOVER, SHORTS
     18.05-21.55  So the whole town stopped talking, and it was the nicest day we ever had.
     21.80-24.55  There was just one problem. I'm the narrator.
     24.80-27.55  Talking is my whole job, and I just said all of it again.
-    27.80-30.80  So it's all coming back. Starting with the horse.
+    27.80-30.55  Make sure to follow to stay up to date.
+    30.80-33.80  Because it's all coming back. Starting with the horse.
   The last shot ends the way the first one starts: the horse is already on its way down.
 """
 import argparse
@@ -56,8 +58,9 @@ import sys
 import zlib
 from pathlib import Path
 
-FPS, SHORT, END = 24, 744, 1440         # frames 0..743 are the Shorts version (31 s), 744..1439 are the extra TikTok scenes
-TIKTOK = ((0, 186), (744, 936), (186, 330), (936, 1014), (330, 432), (1014, 1272), (432, 522), (1272, 1440), (522, 744))     # 60 s
+FPS, SHORT, END = 24, 744, 1512         # 0..743 and 1440..1511 (the follow sign) are the Shorts version (34 s), 744..1439 are the extra TikTok scenes
+TIKTOK = ((0, 186), (744, 936), (186, 330), (936, 1014), (330, 432), (1014, 1272), (432, 522), (1272, 1440), (522, 666), (1440, 1512), (666, 744))     # 63 s
+SHORTS = ((0, 666), (1440, 1512), (666, 744))    # 34 s: the follow sign, then the last line
 PX = 1.8 / 32                           # one character pixel (a character is 32 px = 1.8 m)
 SAFE = (0.04, 0.84, 0.08, 0.75)         # Shorts safe zone: left, right, top, bottom (fractions, from the top left)
 
@@ -73,7 +76,7 @@ def parse_args():
     p.add_argument("--samples", type=int, default=96, help="Cycles samples per pixel (default 96)")
     p.add_argument("--scale", type=int, default=100, help="resolution in percent of 1080x1920 (default 100)")
     p.add_argument("--preview", type=int, nargs="+", metavar="FRAME", help="render only these stills")
-    p.add_argument("--version", choices=("tiktok", "shorts"), default="tiktok", help="60 s for TikTok or 31 s for YouTube Shorts (default tiktok)")
+    p.add_argument("--version", choices=("tiktok", "shorts"), default="tiktok", help="63 s for TikTok or 34 s for YouTube Shorts (default tiktok)")
     p.add_argument("--start", type=int, help="render only from this frame on, without making the MP4")
     p.add_argument("--end", type=int, help="render only up to this frame, without making the MP4")
     p.add_argument("--vo", help="voiceover audio file to put in the MP4")
@@ -84,7 +87,7 @@ def parse_args():
     args = p.parse_args(argv)
     args.part = args.start is not None or args.end is not None
     args.start = args.start or 0
-    args.end = (SHORT if args.version == "shorts" else END) - 1 if args.end is None else args.end
+    args.end = END - 1 if args.end is None else args.end
     return args
 
 
@@ -1023,7 +1026,7 @@ def cast_and_animate():
     milo.to(619, 622, "QUART", armR=128, outR=-34, armL=20, **{**scared, "mouth": .1, "mouthw": .5})                              # hand on the mouth
     hop(milo, 628, .4, turn=28, armR=70)
     milo.to(646, 650, turn=0, armR=10, armL=10, **flat)
-    # 10 | 666-744 | "So it's all coming back. Starting with the horse."
+    # 10 | 666-744 | "Because it's all coming back. Starting with the horse."
     X = SQUARE
     cut(666, milo, jax, girl, boss)
     place(milo, 666, X - 1.0, -3.0, 0, 10, turn=0, eyes=.9, brow=1.2, mouth=.2, mouthw=1.4)
@@ -1121,6 +1124,21 @@ def cast_and_animate():
     milo.to(1388, 1392, "SINE", turn=40)
     milo.to(1398, 1401, "QUART", armL=20, armR=20, outL=40, outR=40, **{**scared, "mouth": .1, "mouthw": .6})
     milo.to(1420, 1424, turn=0, **{**flat, **shut})
+    # 1440-1512 | "Make sure to follow to stay up to date." (in both versions, before the last line)
+    X = SQUARE
+    cut(1440, milo, jax, girl)
+    place(milo, 1440, X - .35, -3.0, 0, 4, turn=0, armL=60, armR=60, outL=10, outR=10, sq=.86, eyes=1.1, brow=1.0, mouth=.5, mouthw=1.8)
+    milo.to(1443, 1446, "QUART", armL=168, armR=168, outL=-4, outR=-4, sq=1.06)
+    milo.to(1447, 1451, sq=1)
+    talk(milo, 1448, 1490)
+    for f in range(1456, 1492, 9):
+        milo.to(f, f + 3, "SINE", sq=1.04)
+        milo.to(f + 3, f + 8, "SINE", sq=1)
+    milo.to(1492, 1496, tilt=10, eyes=.8, brow=1.5, mouth=.3, mouthw=2.2)                              # please
+    for k, (a, x) in enumerate(((jax, 1.25), (girl, -2.15))):
+        place(a, 1440, X + x, -1.9, 0, (-16, 16)[k], turn=(20, -20)[k], nod=-14, eyes=1.2, brow=1.2, mouth=.5, mouthw=1.6)
+        for f in (1462 + k * 5, 1482 + k * 5):
+            hop(a, f, .4, turn=0, nod=0, armL=150, armR=150, mouth=.9, mouthw=2.0)
     for a in everyone:
         a.bake()
     return c
@@ -1166,7 +1184,7 @@ def dust(f, pos, n=12, spread=2.0, size=.22, mat="path", seed=0):
         show(ob, f, f + t)
 
 
-FONT = {"A": ("111", "101", "111", "101", "101"), "B": ("110", "101", "110", "101", "110"), "D": ("110", "101", "101", "101", "110"), "G": ("111", "100", "101", "101", "111"), "H": ("101", "101", "111", "101", "101"),
+FONT = {"K": ("101", "101", "110", "101", "101"), "F": ("111", "100", "110", "100", "100"), "A": ("111", "101", "111", "101", "101"), "B": ("110", "101", "110", "101", "110"), "D": ("110", "101", "101", "101", "110"), "G": ("111", "100", "101", "101", "111"), "H": ("101", "101", "111", "101", "101"),
         "I": ("111", "010", "010", "010", "111"), "L": ("100", "100", "100", "100", "111"), "M": ("10001", "11011", "10101", "10001", "10001"), "O": ("111", "101", "101", "101", "111"), "P": ("110", "101", "110", "100", "100"),
         "Q": ("111", "101", "101", "111", "001"), "S": ("111", "100", "111", "001", "111"), "T": ("111", "010", "010", "010", "010"), "U": ("101", "101", "101", "101", "111"), "W": ("10001", "10001", "10101", "10101", "01010"),
         "X": ("101", "101", "010", "101", "101"), "Y": ("101", "101", "111", "010", "010"), "C": ("111", "100", "100", "100", "111"), "E": ("111", "100", "110", "100", "111"), "N": ("1001", "1101", "1011", "1001", "1001"), "R": ("110", "101", "110", "101", "101"), "V": ("101", "101", "101", "101", "010"),
@@ -1357,6 +1375,19 @@ def say(icon, f0, f1, x, y, z, s=1.0, tail=-1, pop=True):
     return o
 
 
+def follow_sign(f0, f1, x, y, z):
+    """Held up at the end of every video: follow, to stay up to date."""
+    b = [((0, .05, 0), (1.86, .08, 1.46), "white", .05, None), ((0, .02, 0), (1.74, .08, 1.34), "roof_blue", .03, None), ((0, .09, -1.05), (.12, .08, .80), "oak", .02, None)]
+    for text, h, px, m in (("MAKE SURE TO", .50, .034, "white"), ("FOLLOW", .17, .060, "yellow"), ("TO STAY", -.18, .038, "white"), ("UP TO DATE", -.46, .038, "white")):
+        b += sign(text, 0, -.04, h, px, m)
+    o = build_boxes("Bubble_sign", b)
+    keyvec(o, "location", [(f0, (x, y, z - 1.3), "CONSTANT"), (f0 + 3, (x, y, z - 1.2), "BACK"), (f0 + 9, (x, y, z), "CONSTANT")])
+    keys(o, "rotation_euler", 1, [(f0 + 9, 0, "SINE")] + [(f, v, "SINE") for f, v in beat(f0 + 14, f1, 7, -.05, .05)])
+    grow(o, [(f0, .3, "BACK"), (f0 + 7, 1, "CONSTANT")])
+    show(o, f0, f1)
+    dust(f0 + 8, (x, y - .2, z), 22, 2.0, .11, "star", 91)
+
+
 def crumbs(f, x, y, z, mats, n=14, seed=0, f1=None, spread=1.0):
     """What falls out of a mouth that is too full."""
     drops(mats, n, f, 0, (x, y, z), (x, y - .7, .05), (.15, .13, .13), (spread, .6, 0), .7, seed, 12, None, f1)
@@ -1484,7 +1515,7 @@ def build_action_props(cast):
     # 1: he said it
     X = SQUARE
     P = (X + 1.30, -1.55, 0)
-    stand([(0, 99), (666, 744)], [(0, 126), (666, 744)])
+    stand([(0, 99), (666, 744), (1440, 1512)], [(0, 126), (666, 744), (1440, 1512)])
     say("eat", 0, 9, X - 1.15, -2.9, 2.62, 1.0, 1)
     beast("horse", 0, 42, [(0, (P[0], P[1], 2.05), Q), (6, P, C)], yaw=-8, sq=[(0, 1.05)] + land(6), nod=[(0, 20), (6, 10), (12, 0)], look=[(26, 0), (32, -34)], jaw=[(0, 34), (8, 0)], mood="wild", gait=(0, 6, 2, 30))
     beast("horse", 42, 94, [(42, P, C)], turn=[(42, -8), (48, -30)], look=[(42, -34), (48, -12), (70, -12), (74, -4)], tilt=[(60, 0), (68, 12), (80, 12), (84, -8)], nod=[(42, 0), (64, 6)], mood="calm")
@@ -1624,6 +1655,7 @@ def build_action_props(cast):
     sh.location = (P[0], P[1] - .1, .035)
     grow(sh, [(676, .08, "SINE"), (744, .95, C)])
     show(sh, 676, 744)
+    follow_sign(1440, 1512, X - .35, -2.95, 2.95)
     say("eat", 735, 744, X - 1.15, -2.9, 2.62, 1.0, 1, False)
     beast("horse", 700, 744, [(700, (P[0], P[1], 30), L), (722, (P[0], P[1], 14), L), (744, (P[0], P[1], 2.05), C)], yaw=-8, gait=(700, 744, 3, 34), nod=beat(702, 744, 7, 8, 20), tilt=beat(700, 744, 5, -8, 8), jaw=[(700, 34)], mood="wild")
 
@@ -1911,6 +1943,9 @@ SHOTS = [
     V(1356, (GARAGE + .28, -1.8, 2.10), 7.6, -8, .2, to=7.4, who=("milo",), fs=16),
     V(1381, (GARAGE + .90, -.9, 2.25), 6.6, 10, -.6, to=6.0, focus=(GARAGE + 1.2, -.4, 2.5), fs=14),
     V(1398, (GARAGE + .05, -1.8, 2.15), 7.7, 2, -.2, to=7.3, who=("milo",), fs=16),
+    # both versions: the sign
+    V(1440, (SQUARE - .15, -2.6, 2.10), 7.8, -8, .1, to=6.5, snap=(1443, 1450), who=("milo@1444-1470",), fs=14),
+    V(1471, (SQUARE - .15, -2.6, 2.20), 6.9, 10, -.9, to=6.4, who=("milo",), fs=14),
 ]
 
 
@@ -2134,8 +2169,11 @@ def main():
         for f in folder.glob("f_*.png"):
             if not f.stat().st_size:
                 f.unlink()
-    bpy.ops.render.render(animation=True)
-    frames = [folder / f"f_{f:04d}.png" for f in range(args.start, args.end + 1)]
+    spans = SHORTS if args.version == "shorts" and not args.part else ((args.start, args.end + 1),)
+    for a, b in spans:
+        sc.frame_start, sc.frame_end = a, b - 1
+        bpy.ops.render.render(animation=True)
+    frames = [folder / f"f_{f:04d}.png" for a, b in spans for f in range(a, b)]
     missing = [f.name for f in frames if not f.exists() or not f.stat().st_size]
     if missing:
         print(f"{len(missing)} frames are not finished yet (first: {missing[0]}). Run the same command again.")
@@ -2143,7 +2181,7 @@ def main():
     if args.part:
         print("Part rendered. Run without --start and --end to make the MP4.")
         return
-    order = ((0, SHORT),) if args.version == "shorts" else TIKTOK
+    order = SHORTS if args.version == "shorts" else TIKTOK
     encode(args, out, [folder / f"f_{f:04d}.png" for a, b in order for f in range(a, b)])
 
 
