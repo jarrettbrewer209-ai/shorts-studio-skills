@@ -16,16 +16,16 @@ OTHER USES
   In the Blender window: Scripting tab > open this file > Run Script, then Render > Render Animation (scenes in timeline
   order: the Shorts version first, then the extra TikTok scenes).
 
-VOICEOVER, TIKTOK (lines with * are only in this version; no music, captions come with the voice)
+VOICEOVER, TIKTOK (lines with * are only in this version, CAPITALS = screaming; no music, captions come with the voice)
     00.00-02.30  In this town, whatever you say comes back.
     02.55-05.05  I said I could eat a horse, and the horse heard me.
-    05.30-07.55  Now it's hungry too, and it's eating my house.
-    07.80-10.80  * It ate the door, the couch, and my homework from third grade.
-    11.05-15.55  * Jax said it was raining cats and dogs. It was sunny. Now I own nine cats.
+    05.30-07.55  It ate my house. BRO! MY HOUSE!
+    07.80-10.80  * It ate the couch, then my homework. NOT THE HOMEWORK!
+    11.05-15.55  * Jax said it's raining cats and dogs. JAX! WHY? Now I own nine cats.
     15.80-18.55  My boss said time flies, and now nobody knows when lunch is.
-    18.80-21.55  Dave said he was on a roll, and he still hasn't stopped.
+    18.80-21.55  Dave's on a roll. DAVE! GET OFF THE BREAD!
     21.80-24.80  * Grandma said she was over the moon, so now she sends us postcards.
-    25.05-29.05  The mayor said there's an elephant in the room. There wasn't, until he said it.
+    25.05-29.05  The mayor said there's an elephant in the room. WHY WOULD YOU SAY THAT?
     29.30-32.80  * My date said there's plenty of fish in the sea, and they all came to dinner.
     33.05-36.05  * The lady on the news said it's a zoo out there, and she was right.
     36.30-39.80  * So I told the horse to go home, and it did. It lives with me now.
@@ -39,10 +39,10 @@ VOICEOVER, TIKTOK (lines with * are only in this version; no music, captions com
 VOICEOVER, SHORTS
     00.00-02.30  In this town, whatever you say comes back.
     02.55-05.05  I said I could eat a horse, and the horse heard me.
-    05.30-07.55  Now it's hungry too, and it's eating my house.
+    05.30-07.55  It ate my house. BRO! MY HOUSE!
     07.80-10.55  My boss said time flies, and now nobody knows when lunch is.
-    10.80-13.55  Dave said he was on a roll, and he still hasn't stopped.
-    13.80-17.80  The mayor said there's an elephant in the room. There wasn't, until he said it.
+    10.80-13.55  Dave's on a roll. DAVE! GET OFF THE BREAD!
+    13.80-17.80  The mayor said there's an elephant in the room. WHY WOULD YOU SAY THAT?
     18.05-21.55  So the whole town stopped talking, and it was the nicest day we ever had.
     21.80-24.55  There was just one problem. I'm the narrator.
     24.80-27.55  Talking is my whole job, and I just said all of it again.
@@ -923,6 +923,13 @@ def cast_and_animate():
         a.to(f, f + 3, "QUART", z=a.value("z") + h, **{**scared, **k})
         a.to(f + 3, f + 7, "QUAD", z=a.value("z") - h)
 
+    def scream(a, f0, f1, **k):
+        """AAAAA. The head gets bigger, because it has to."""
+        a.to(f0, f0 + 3, "QUART", **{**dict(head=1.24, lean=12, nod=-6, mouth=1.9, mouthw=1.7, eyes=1.9, brow=1.9, angry=16, armL=64, armR=64, outL=62, outR=62), **k})
+        a.shake(f0 + 4, f1, "tilt", 5)
+        wave(a, f0 + 4, f1, "mouth", 1.3, 2.0, 3)
+        a.to(f1, f1 + 4, head=1, lean=0, angry=0, tilt=0)
+
     # 1 | 0-60 | "In this town, whatever you say comes back."
     X = SQUARE
     cut(0, milo)
@@ -944,7 +951,8 @@ def cast_and_animate():
     place(milo, 126, X - 1.05, -3.0, 0, 12, turn=30, nod=-6, **scared)
     hop(milo, 131, .3, turn=34)
     milo.to(150, 154, armL=128, armR=128, outL=-10, outR=-10, mouth=1.2)                          # hands on the head
-    milo.to(166, 169, turn=0, nod=0, mouth=.3, mouthw=1.6, eyes=1.2, brow=1.6)
+    scream(milo, 158, 180, turn=26)                                                        # BRO
+    milo.to(181, 184, turn=0, mouth=.3, mouthw=1.6, eyes=1.2, brow=1.6)
     # 4 | 186-258 | "My boss said time flies, and now nobody knows when lunch is."
     X = STATION
     cut(186, milo, boss)
@@ -971,7 +979,8 @@ def cast_and_animate():
             a.to(f, f + 4, "SINE", z=z + (.10 if i % 2 else 0), side=7 if i % 2 else -7)
     dave.to(282, 285, turn=-16, mouth=1.3)
     dave.to(306, 309, turn=28, nod=10)
-    milo.to(304, 308, turn=0, **flat)
+    scream(milo, 296, 322, turn=34, nod=-20)                                               # DAVE
+    dave.to(312, 315, armR=128, outR=-10, mouth=1.5)                                                # he cannot
     # 6 | 330-432 | "The mayor said there's an elephant in the room. There wasn't, until he said it."
     X = COUNCIL
     cut(330, milo, mayor)
@@ -983,8 +992,9 @@ def cast_and_animate():
     hop(mayor, 376, .45, armL=8, armR=8, mouth=.7)
     hop(milo, 376, .45, tilt=0, turn=30)
     mayor.to(392, 396, turn=-44, nod=-20)
-    milo.to(412, 416, turn=0, **flat)
-    mayor.to(416, 420, turn=0, nod=0, armL=70, armR=70, outL=40, outR=40, eyes=.8, brow=1.3, mouth=.4, mouthw=2.0)
+    scream(milo, 396, 422, turn=24, yaw=16)                                                # WHY
+    milo.to(425, 428, turn=0, **flat)
+    mayor.to(404, 408, turn=-44, nod=0, sq=.90, armL=70, armR=70, outL=40, outR=40, eyes=1.2, brow=1.6, mouth=.4, mouthw=2.0)          # sorry
     # 7 | 432-522 | "So the whole town stopped talking, and it was the nicest day we ever had."
     X = MARKET
     cut(432, milo, jax, girl, grandma, boss)
@@ -1033,7 +1043,7 @@ def cast_and_animate():
     milo.to(762, 766, turn=32, armR=10, **scared)
     milo.to(780, 784, armR=60, armL=60, outL=40, outR=40, mouth=.5)
     milo.to(794, 797, "QUART", armL=92, outL=-10, turn=26)                                        # not the homework
-    milo.to(806, 810, turn=0, armL=92, armR=10, **flat)
+    scream(milo, 798, 818, turn=24)                                                        # NOT THE HOMEWORK
     # 822-936 | "Jax said it was raining cats and dogs. It was sunny. Now I own nine cats."
     X = PLAY
     cut(822, milo, jax)
@@ -1043,7 +1053,7 @@ def cast_and_animate():
     jax.to(856, 860, nod=-26, armR=100, armL=100, outL=40, outR=40, **{**scared, "mouth": .6})
     milo.to(856, 860, nod=-22, **scared)
     jax.walk(872, 890, X + 6.0, 1.5, step=4, swing=52)
-    milo.to(884, 888, nod=0, turn=0, eyes=1.2, brow=1.4)
+    scream(milo, 874, 897, turn=18, yaw=16)                                                # JAX
     place(milo, 902, X - .55, -3.0, 0, 6, armL=92, armR=92, outL=8, outR=8, **flat)
     milo.to(922, 926, nod=4, eyes=.9, brow=1.0, mouth=.4, mouthw=2.0)                              # fine. they are cute
     # 936-1014 | "Grandma said she was over the moon, so now she sends us postcards."
@@ -1387,6 +1397,26 @@ def flying_clock(f0, f1, path, s=1.0, grow_at=None, per=3):
     return o
 
 
+def big_mouth(actor, f0, f1):
+    """A whole scream does not fit in a small mouth. Half the face opens."""
+    o = build_boxes("Smile_scream", [((0, 0, 0), (.30, .26, .04), "shadow", .02, None), ((0, .105, .022), (.24, .05, .03), "white", .01, None), ((0, -.085, .022), (.17, .07, .03), "petalr", .02, None)])
+    hold(o, actor, "Head", (0, .045, .275), (0, 0, 0), f0, f1)
+    o.delta_scale = (1, 1, 1)
+    keys(o, "delta_scale", 1, [(f0, .3, "QUART"), (f0 + 3, 1, "SINE")] + [(f, v, "SINE") for f, v in beat(f0 + 5, f1, 3, .78, 1.1)])
+
+
+def yell(f0, f1, x, y, z, s=1.0):
+    """Lines that fly out of a scream."""
+    for k, f in enumerate(range(f0, f1, 3)):
+        for j in range(5):
+            a = math.radians(-28 + j * 59 + k * 23)
+            c, q = math.cos(a), math.sin(a)
+            o = build_boxes("Drop_yell", [((0, 0, 0), (.30 * s, .04, .07 * s), ("white", "spark")[j % 2], .015, None)])
+            o.rotation_euler = (0, -a, 0)
+            keyvec(o, "location", [(f, (x + c * .52 * s, y, z + q * .48 * s), "QUART"), (f + 6, (x + c * 1.0 * s, y, z + q * .90 * s), "CONSTANT")])
+            show(o, f, min(f + 6, f1))
+
+
 def crash(f, f1, x, y, z, mats=("white", "tile"), seed=0, n=16):
     """Pieces of a ceiling."""
     r = random.Random(seed + f)
@@ -1473,6 +1503,8 @@ def build_action_props(cast):
     for f, dx, z, m in ((131, 0, 2.6, ("cream", "oak")), (148, -1.1, 2.2, ("cream", "glass")), (167, .2, 4.0, ("roof_red", "cream"))):
         crumbs(f, B[0] + dx, .7, z, m, 24, f, 186, 2.0)
         dust(f, (B[0] + dx, .4, z), 14, 2.0, .28, "white", 9)
+    yell(161, 180, X - 1.0, -3.0, 1.75, 1.1)
+    big_mouth(milo, 159, 181)
     # 4: time flies
     X = STATION
     say("clock", 188, 204, X + 1.55, -2.2, 2.95, 1.0, -1)
@@ -1520,6 +1552,9 @@ def build_action_props(cast):
         y = -40 + k * 4.0
         keyvec(o, "location", [(258, (X + .3, y, .035), L), (330, (X + .3, y + 34, .035), C)])
         show(o, 258, 330)
+    yell(299, 322, X - 1.85, -2.6, 1.75, 1.1)
+    big_mouth(milo, 297, 323)
+    big_mouth(dave, 312, 330)
     # 6: there wasn't
     X = COUNCIL
     say("elephant", 334, 373, X + 2.1, -2.4, 3.15, .95, -1)
@@ -1534,6 +1569,8 @@ def build_action_props(cast):
     for k in range(12):
         drops("white", 1, 376 + k % 3, 0, (X + .9, -.8, 1.2), (X + .6, -2.4, .05), (.34, .02, .44), (2.4, .9, 0), 2.6, 60 + k, 26, None, 432)
     beast("horse", 404, 432, [(404, (X + 3.3, -.3, 0), C)], yaw=-34, s=.95, jaw=chew(404, 432), look=beat(404, 432, 12, -22, 6), mood="calm")            # papers taste fine
+    yell(399, 422, X - 1.1, -3.0, 1.75, 1.1)
+    big_mouth(milo, 397, 423)
     # 7: shh
     X = MARKET
     beast("horse", 432, 522, [(432, (X + 4.6, 2.4, 0), L), (470, (X + 3.3, 1.0, 0), C)], yaw=-34, gait=(432, 470, 9, 20), nod=beat(470, 522, 14, 0, 8), look=beat(470, 522, 18, -14, 8), jaw=chew(486, 522), mood="calm")
@@ -1615,6 +1652,8 @@ def build_tiktok_props(cast):
     hold(build_boxes("Donut_page", held(page)), milo, "Arm.L", (0, -.80, .10), flat_, 786, 800)
     beast("horse", 786, 822, [(786, (X + 1.75, -1.5, 0), "QUART"), (799, (X + 1.55, -1.75, 0), C)], yaw=-50, nod=[(786, 0), (792, -16), (800, 26), (806, 0)], jaw=sorted({**dict(chew(804, 822)), 794: 42, 800: 0}.items()), look=[(806, 0), (810, 34)], mood="wild")
     crumbs(800, X - .1, -3.5, 1.6, ("white", "white"), 9, 5, 822, .8)
+    yell(801, 818, X - 1.05, -3.0, 1.75, 1.1)
+    big_mouth(milo, 799, 819)
     # it was sunny
     X = PLAY
     say("pets", 824, 846, X + 1.75, -2.1, 2.85, 1.0, -1)
@@ -1628,6 +1667,8 @@ def build_tiktok_props(cast):
         f = 870 + k * 2
         x, y = X + r.uniform(-3.5, 4.5), r.uniform(.5, 4.5)
         pet(kinds[(k * 3) % 8], f, 902, [(f, (x, y, 8.0), Q), (f + 9, (x, y, 0), C)], r.uniform(-60, 60), 1.0, 5, land(f + 9))
+    yell(877, 897, X - 1.05, -3.0, 1.75, 1.1)
+    big_mouth(milo, 875, 898)
     M = (X - .55, -3.0)
     for k, (x, y, z, kd, a) in enumerate(((-.0, .02, 1.94, "cat1", 0), (-.52, -.55, 0, "cat2", 20), (.55, -.45, 0, "cat3", -20), (1.05, .35, 0, "cat4", -30), (-1.0, .3, 0, "cat1", 30), (.50, 1.3, 0, "cat3", -10), (1.70, .0, 0, "cat2", -40), (1.30, 1.5, 0, "cat1", -16))):
         o = pet(kd, 902, 936, [(902, (M[0] + x, M[1] + y, z), C)], a, 1.0, 0, beat(902, 936, 9 + k % 3, 1, 1.05))
@@ -1812,7 +1853,7 @@ SHOTS = [
     # 3 through the wall / one more / and the roof
     V(126, (HOME + .10, -1.6, 2.20), 7.9, 4, -.4, to=6.7, who=("milo",), fs=16, shake=((131, 143, .28),)),
     V(144, (HOME + 1.0, -.4, 2.45), 6.0, -14, -.5, to=5.0, focus=(HOME + 1.0, .8, 2.5), fs=14, shake=((148, 158, .25),)),
-    V(160, (HOME + .30, -1.2, 2.55), 8.2, 4, -1.4, to=8.8, who=("milo@168-186",), fs=16, shake=((167, 180, .30),)),
+    V(158, (HOME - .60, -2.4, 1.85), 5.6, 2, -.3, to=4.6, snap=(160, 163), who=("milo",), fs=12, shake=((161, 180, .16),)),
     # 4 look at the time / hey / all of them
     V(186, (STATION + .60, -2.2, 1.95), 5.4, -12, .1, to=4.9, focus="boss", who=("boss@186-202",)),
     V(206, (STATION + .20, -1.7, 2.55), 7.6, 8, -1.5, to=7.0, fs=16),
@@ -1820,11 +1861,11 @@ SHOTS = [
     # 5 from the air / no brakes / it is right behind him
     V(258, (0, 0, 0), 1, fs=16, fly=[(258, (HILL + .4, .6, 1.8), 13.0, 30, 7.0), (276, (HILL + .1, -1.9, 2.2), 7.6, 10, -.3), (282, (HILL + .1, -1.9, 2.2), 7.4, 8, -.5)], shake=((258, 330, .05),)),
     V(282, (HILL + .30, -2.0, 2.75), 6.0, -14, -1.3, to=5.4, focus="dave", who=("dave",), shake=((282, 306, .06),)),
-    V(306, (HILL - .26, -1.6, 2.20), 8.8, 6, -.2, to=8.3, who=("milo", "dave"), fs=16, shake=((306, 330, .06),)),
+    V(296, (HILL - .74, -2.2, 2.10), 7.4, 6, -.3, to=7.0, snap=(297, 300), who=("milo", "dave"), fs=16, shake=((306, 330, .06),)),
     # 6 a speech / there is nothing there / now there is / it has his eye on the hat
     V(330, (COUNCIL + 1.25, -2.4, 2.10), 5.2, 10, -.1, to=4.8, focus="mayor", who=("mayor",)),
     V(354, (COUNCIL + .10, -2.2, 2.10), 7.0, -8, .2, to=6.8, who=("milo", "mayor@354-370"), fs=14, shake=((376, 392, .36),)),
-    V(390, (COUNCIL + .55, -1.4, 2.55), 6.6, 14, -1.3, to=6.0, focus=(COUNCIL + 1.0, -1.0, 2.6), fs=14),
+    V(394, (COUNCIL - .55, -2.5, 1.85), 5.2, 8, -.2, to=4.5, snap=(396, 399), fs=12, who=("milo",), shake=((397, 406, .10),)),
     V(408, (COUNCIL + .10, -2.1, 2.10), 7.2, -4, .1, to=6.6, who=("milo", "mayor@408-432"), fs=14),
     # 7 from the air, without a sound / thumbs up / so nice
     V(432, (0, 0, 0), 1, fs=16, who=("milo@466-474",), fly=[(432, (MARKET + .4, 1.0, 2.0), 14.0, -30, 7.5), (462, (MARKET + .15, -2.0, 1.9), 7.0, -6, .2), (474, (MARKET + .15, -2.0, 1.9), 6.8, -4, .1)]),
@@ -1844,10 +1885,12 @@ SHOTS = [
     V(716, (SQUARE + .20, -2.0, 2.90), 7.6, -4, -2.1, to=7.0, p1=(SQUARE + .20, -2.2, 2.25), up1=-1.3, fs=14, who=("milo@728-744",)),
     # ------------------------------------------------------------ the extra scenes of the TikTok version
     V(744, (LIVING + .30, -2.0, 1.95), 7.0, -8, .3, to=6.8, who=("milo@744-756", "milo@764-784"), fs=14, shake=((764, 774, .2),)),
-    V(786, (LIVING + .0, -2.4, 1.85), 6.0, 2, .0, to=5.6, who=("milo",)),
+    V(786, (LIVING + .0, -2.4, 1.85), 6.0, 2, .0, to=5.9, who=("milo",)),
+    V(801, (LIVING - .65, -2.6, 1.80), 5.0, 8, -.2, to=4.2, snap=(802, 805), who=("milo",), shake=((803, 818, .16),)),
     V(822, (PLAY + .55, -2.2, 2.05), 5.8, -10, .0, to=5.4, focus="jax", who=("jax@822-846",)),
     V(850, (PLAY + .30, -1.2, 2.50), 8.6, 6, -1.3, to=8.0, fs=16, shake=((856, 890, .12),)),
-    V(878, (0, 0, 0), 1, fs=16, fly=[(878, (PLAY + .2, -1.8, 2.0), 7.4, -10, .0), (902, (PLAY + .4, -.6, 2.0), 11.0, -20, 4.0)]),
+    V(874, (PLAY - .65, -2.5, 1.85), 5.2, 6, -.3, to=4.4, snap=(875, 878), who=("milo",), fs=12, shake=((876, 888, .16),)),
+    V(889, (0, 0, 0), 1, fs=16, fly=[(889, (PLAY + .2, -1.8, 2.0), 7.4, -10, .0), (902, (PLAY + .4, -.6, 2.0), 11.0, -20, 4.0)]),
     V(902, (PLAY - .25, -2.6, 1.70), 5.2, 8, .1, to=5.9, who=("milo",), fs=12),
     V(936, (MOONY + .35, 1.0, 4.60), 12.6, -2, -3.6, to=12.0, fs=16, focus=(MOONY - 1, -3, 1.5)),
     V(963, (MOONY + 1.5, 8.0, 11.7), 7.2, 10, -.3, to=6.2, focus="grandma", fs=12),
